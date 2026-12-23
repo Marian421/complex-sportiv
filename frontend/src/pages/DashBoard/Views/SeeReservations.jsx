@@ -1,15 +1,17 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import DatePicker from "../Components/DatePicker";
 import FieldSelector from "../Components/FieldSelector";
 import useFieldAndDateManager from "../hooks/useFieldAndDateManager";
 import { seeReservations } from "../../../services/api";
 import ReservationCard from "../Components/ReservationCard";
 import ErrorMessage from "../../../components/ErrorMessage";
+import useFieldEvents from "../../../hooks/useFieldEvents";
 import styles from "./styles/SeeReservations.module.css";
 
 const SeeReservations = () => {
   const [reservations, setReservations] = useState([]);
   const [errorMessage, setErrorMessage] = useState("");
+  const latestRequest = useRef(0);
 
   const {
     fieldId,
@@ -22,29 +24,32 @@ const SeeReservations = () => {
     loadError,
   } = useFieldAndDateManager();
 
-  useEffect(() => {
+  const loadReservations = useCallback(async () => {
+    const request = ++latestRequest.current;
     if (!fieldId || !selectedDate) return;
 
-    let outdated = false; // set when another day or field is chosen meanwhile
+    // false when another day or field was chosen meanwhile
+    const isLatest = () => request === latestRequest.current;
 
-    const fetchReservations = async () => {
-      setErrorMessage("");
-      setReservations([]);
-      try {
-        const response = await seeReservations({ fieldId, date: selectedDate });
-        const data = await response.json();
-        if (!outdated) setReservations(data);
-      } catch (error) {
-        if (!outdated) setErrorMessage(error.message);
+    try {
+      const response = await seeReservations({ fieldId, date: selectedDate });
+      const data = await response.json();
+      if (isLatest()) {
+        setReservations(data);
+        setErrorMessage("");
       }
-    };
-
-    fetchReservations();
-
-    return () => {
-      outdated = true;
-    };
+    } catch (error) {
+      if (isLatest()) setErrorMessage(error.message);
+    }
   }, [selectedDate, fieldId]);
+
+  useEffect(() => {
+    setReservations([]);
+    setErrorMessage("");
+    loadReservations();
+  }, [loadReservations]);
+
+  useFieldEvents(fieldId, loadReservations);
 
   const error = errorMessage || loadError;
 

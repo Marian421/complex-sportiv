@@ -17,6 +17,8 @@ cleanup() {
 docker compose -f "$root/docker-compose.yml" stop >/dev/null 2>&1
 git -C "$root" worktree add --detach --force "$copy" "phase-$phase-$moment" >/dev/null 2>&1
 trap cleanup EXIT
+# "before" and "after" run the same script, so the comparison is fair
+git -C "$copy" checkout -q "phase-$phase-after" -- demos 2>/dev/null || true
 # older tags have a fixed image name: keep the demo from replacing yours
 sed -i "s/image: complex-sportiv-api/image: cs-demo-api/" "$copy/docker-compose.yml"
 echo "Building phase-$phase-$moment ..."

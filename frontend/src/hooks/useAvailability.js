@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getAvailability } from "../services/api";
+import useFieldEvents from "./useFieldEvents";
 
-// The possible start times on one day. slots is null while loading, [] when closed.
+// The possible start times on one day, kept up to date while the page is open.
+// slots is null while loading, [] when closed.
 const useAvailability = (fieldId, date, minutes) => {
   const [slots, setSlots] = useState(null);
   const [error, setError] = useState("");
@@ -15,14 +17,16 @@ const useAvailability = (fieldId, date, minutes) => {
     // of day, only the last question's answer may reach the screen.
     const isLatest = () => request === latestRequest.current;
 
-    setError("");
     try {
       const response = await getAvailability(fieldId, date, minutes);
       const data = await response.json();
-      if (isLatest()) setSlots(data);
+      if (isLatest()) {
+        setSlots(data);
+        setError("");
+      }
     } catch (error) {
       if (isLatest()) {
-        setSlots([]);
+        setSlots((current) => current ?? []); // a failed refresh keeps the old times
         setError(error.message);
       }
     }
@@ -30,8 +34,11 @@ const useAvailability = (fieldId, date, minutes) => {
 
   useEffect(() => {
     setSlots(null);
+    setError("");
     reload();
   }, [reload]);
+
+  useFieldEvents(fieldId, reload);
 
   return { slots, error, reload };
 };

@@ -56,8 +56,9 @@ test("someone looking at a field hears about a booking, others don't", async () 
   const [field, other] = [await createField(), await createField("Other")];
   const viewer = await watch(field);
   await subscribed();
-  await viewer.next(100); // "look again" after connecting, if any
+  while (await viewer.next(100)); // the greeting, and "look again" if any
   const elsewhere = await watch(other);
+  while (await elsewhere.next(100));
   await ana.post("/reservations").send(await booking(field));
   expect(await viewer.next()).toBe("data: changed\n\n");
   expect(await elsewhere.next(150)).toBeUndefined();

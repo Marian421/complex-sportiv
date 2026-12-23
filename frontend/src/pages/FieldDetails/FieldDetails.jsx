@@ -4,6 +4,7 @@ import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
 import { RiCalendarLine } from "react-icons/ri";
 import { bookField, fetchFields } from "../../services/api";
+import newBookingKey from "../../services/newBookingKey";
 import goToPayment from "../../services/goToPayment";
 import { formatPeriod, todayAtField } from "../../services/fieldTime";
 import { DEFAULT_DURATION, MAX_DAYS_AHEAD } from "../../services/bookingRules";
@@ -47,6 +48,16 @@ const FieldDetails = () => {
     reload,
   } = useAvailability(fieldId, selectedDate, minutes);
 
+  // Someone else took the time while the question is on screen. Not after a failed try:
+  // then it may be our own booking, and "Yes" must still be able to repeat it.
+  const justTaken =
+    selectedSlot &&
+    !hold &&
+    !loading &&
+    !bookingError &&
+    slots?.find((slot) => slot.starts_at === selectedSlot.starts_at)
+      ?.available === false;
+
   const openModal = (slot) => {
     if (!user) {
       setShowLoginPrompt(true);
@@ -56,7 +67,7 @@ const FieldDetails = () => {
     setSelectedSlot(slot);
     setHold(null);
     // One key per decision to book: pressing "Yes" again repeats the same booking
-    setBookingKey(crypto.randomUUID());
+    setBookingKey(newBookingKey());
     setIsModalOpen(true);
   };
 
@@ -225,13 +236,19 @@ const FieldDetails = () => {
             Held for you: <HoldCountdown expiresAt={hold.hold_expires_at} />
           </p>
         ) : (
-          <p>You have 10 minutes to pay on the next page.</p>
+          <p>We hold the time for you while you pay on the next page.</p>
         )}
-        <ErrorMessage message={bookingError} />
+        <ErrorMessage
+          message={
+            justTaken
+              ? "Someone just took this time. Please choose another one."
+              : bookingError
+          }
+        />
         <button
           className={styles.modalButtons}
           onClick={hold ? handlePayAgain : handleBooking}
-          disabled={loading}
+          disabled={loading || justTaken}
         >
           {hold ? "Pay now" : "Yes, Book it!"}
         </button>

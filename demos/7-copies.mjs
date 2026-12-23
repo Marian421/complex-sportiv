@@ -27,7 +27,8 @@ const visitor = async () => {
 };
 const visitors = Array.from({ length: 10 }, visitor);
 for (const copy of copies) {
-  exec(`docker restart -t 20 ${copy}`);
+  // 5 seconds to finish, then Docker kills it
+  exec(`docker restart -t 5 ${copy}`);
   await new Promise((resolve) => setTimeout(resolve, 9000));
 }
 running = false;
@@ -69,7 +70,9 @@ await people[0]("POST", "/reservations", {
   ...body,
   startsAt: `${inDays(8)}T12:00:00+02:00`,
 });
-await reader.read();
+while (
+  !new TextDecoder().decode((await reader.read()).value).includes("data:")
+);
 console.log(
   `SAFE: Bogdan's page heard about Ana's booking ${Math.round(performance.now() - started)} ms after her click`,
 );

@@ -36,6 +36,7 @@ const tell = (responses = []) => {
 
 exports.addViewer = (fieldId, res) => {
   listen();
+  res.write(": connected\n\n"); // some proxies wait for the first bytes
   const key = String(fieldId);
   if (!viewers.has(key)) viewers.set(key, new Set());
   viewers.get(key).add(res);

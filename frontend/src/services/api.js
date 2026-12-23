@@ -96,6 +96,10 @@ export const getAvailability = async (fieldId, date, minutes) => {
   return fetchData(`/fields/${fieldId}/availability?${queryParams}`);
 };
 
+// for an EventSource, which makes its own request
+export const fieldEventsUrl = (fieldId) =>
+  `${BASE_URL}/fields/${fieldId}/events`;
+
 export const getOpeningHours = async (fieldId) => {
   return fetchData(`/fields/${fieldId}/hours`);
 };
