@@ -4,6 +4,7 @@ import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
 import { RiCalendarLine } from "react-icons/ri";
 import { bookField, fetchFields } from "../../services/api";
+import goToPayment from "../../services/goToPayment";
 import { formatPeriod, todayAtField } from "../../services/fieldTime";
 import { DEFAULT_DURATION, MAX_DAYS_AHEAD } from "../../services/bookingRules";
 import useAvailability from "../../hooks/useAvailability";
@@ -15,6 +16,7 @@ import dayjs from "dayjs";
 import styles from "./FieldDetails.module.css";
 import Navbar from "../../components/Navbar";
 import ErrorMessage from "../../components/ErrorMessage";
+import HoldCountdown from "../../components/HoldCountdown";
 
 const FieldDetails = () => {
   const { fieldId } = useParams();
@@ -29,6 +31,7 @@ const FieldDetails = () => {
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [bookingKey, setBookingKey] = useState(null);
+  const [hold, setHold] = useState(null); // the unpaid reservation, once we have it
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [bookingError, setBookingError] = useState("");
@@ -51,6 +54,7 @@ const FieldDetails = () => {
     }
     setBookingError("");
     setSelectedSlot(slot);
+    setHold(null);
     // One key per decision to book: pressing "Yes" again repeats the same booking
     setBookingKey(crypto.randomUUID());
     setIsModalOpen(true);
@@ -74,13 +78,32 @@ const FieldDetails = () => {
     setBookingError("");
     setLoading(true);
     try {
-      await bookField(fieldId, selectedSlot.starts_at, minutes, bookingKey);
-      closeModal();
+      const response = await bookField(
+        fieldId,
+        selectedSlot.starts_at,
+        minutes,
+        bookingKey,
+      );
+      const newHold = await response.json();
+      setHold(newHold);
+      await goToPayment(newHold.id);
     } catch (error) {
       setBookingError(error.message);
     }
     // refresh after a failure too: the usual reason is that someone else took the slot
     await reload();
+    setLoading(false);
+  };
+
+  // when the payment page couldn't be opened, the time is still held
+  const handlePayAgain = async () => {
+    setBookingError("");
+    setLoading(true);
+    try {
+      await goToPayment(hold.id);
+    } catch (error) {
+      setBookingError(error.message);
+    }
     setLoading(false);
   };
 
@@ -197,17 +220,33 @@ const FieldDetails = () => {
             </p>
           </>
         )}
+        {hold ? (
+          <p>
+            Held for you: <HoldCountdown expiresAt={hold.hold_expires_at} />
+          </p>
+        ) : (
+          <p>You have 10 minutes to pay on the next page.</p>
+        )}
         <ErrorMessage message={bookingError} />
         <button
           className={styles.modalButtons}
-          onClick={handleBooking}
+          onClick={hold ? handlePayAgain : handleBooking}
           disabled={loading}
         >
-          Yes, Book it!
+          {hold ? "Pay now" : "Yes, Book it!"}
         </button>
-        <button className={styles.cancel} onClick={closeModal}>
-          Cancel
-        </button>
+        {hold ? (
+          <button
+            className={styles.cancel}
+            onClick={() => navigate("/profile")}
+          >
+            Go to my reservations
+          </button>
+        ) : (
+          <button className={styles.cancel} onClick={closeModal}>
+            Cancel
+          </button>
+        )}
         {loading && <p style={{ color: "black" }}>Loading...</p>}
       </Modal>
 

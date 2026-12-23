@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { makeReservation } from "../../../services/api";
 import { DEFAULT_DURATION } from "../../../services/bookingRules";
 import useAvailability from "../../../hooks/useAvailability";
@@ -38,11 +38,12 @@ const MakeReservation = () => {
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const lastTry = useRef({});
 
   const freeSlots = (slots ?? []).filter((slot) => slot.available);
-  // the chosen time can disappear when the day or duration changes
-  const selectedSlot =
-    freeSlots.find((slot) => slot.starts_at === chosenSlot) ?? freeSlots[0];
+  // Undefined until the admin picks a time, or when the picked one is no longer free.
+  // Never pick one for them: a second click could then book a time nobody asked for.
+  const selectedSlot = freeSlots.find((slot) => slot.starts_at === chosenSlot);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -50,19 +51,36 @@ const MakeReservation = () => {
     setErrorMessage("");
     setSuccessMessage("");
     setLoading(true);
-    try {
-      await makeReservation({
-        ...formData,
-        fieldId,
-        startsAt: selectedSlot.starts_at,
-        minutes,
-      });
-      setSuccessMessage("Reservation made");
-    } catch (error) {
-      setErrorMessage(error.message);
+
+    const reservation = {
+      ...formData,
+      fieldId,
+      startsAt: selectedSlot.starts_at,
+      minutes,
+    };
+    // The same form sent again repeats the same booking; a changed form is a new one
+    const form = JSON.stringify(reservation);
+    if (lastTry.current.form !== form) {
+      lastTry.current = { form, bookingKey: crypto.randomUUID() };
     }
-    // after a failure too: the slot may have just been taken
-    await reload();
+
+    try {
+      await makeReservation(reservation, lastTry.current.bookingKey);
+      lastTry.current = {};
+      setSuccessMessage("Reservation made");
+      setChosenSlot("");
+      await reload();
+    } catch (error) {
+      if (error.status === 409) {
+        setErrorMessage(`${error.message}. Please choose another time.`);
+        setChosenSlot("");
+        await reload();
+      } else {
+        // Say, the connection dropped: the time may be booked already. Keep the form as
+        // it is, so trying again sends the same booking with the same key.
+        setErrorMessage(error.message);
+      }
+    }
     setLoading(false);
   };
 

@@ -1,43 +1,85 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { cancelReservation, getReservations } from "../../../services/api";
 import ReservationCard from "../../../components/ReservationCard";
 import ErrorMessage from "../../../components/ErrorMessage";
+import SuccessMessage from "../../../components/SuccessMessage";
+import usePaymentCheck from "../../../hooks/usePaymentCheck";
 import filterDates from "../../../services/filterDates";
+import goToPayment from "../../../services/goToPayment";
 import styles from "./styles/ReservationHistory.module.css";
 
 const ReservationsHistory = () => {
+  const [searchParams] = useSearchParams();
+  const paidId = searchParams.get("reservation"); // set when coming back from paying
+
   const [reservations, setReservations] = useState([]);
   const [dateFilter, setDateFilter] = useState("all");
+  const [loadError, setLoadError] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [busyId, setBusyId] = useState(null);
 
   const filterdReservations = filterDates(reservations, dateFilter);
 
-  useEffect(() => {
-    const handleFetch = async () => {
-      try {
-        const response = await getReservations();
-        const data = await response.json();
-        setReservations(data);
-      } catch (error) {
-        setErrorMessage(error.message);
-      }
-    };
-
-    handleFetch();
+  const loadReservations = useCallback(async () => {
+    try {
+      const response = await getReservations();
+      const data = await response.json();
+      setReservations(data);
+      setLoadError("");
+      return data;
+    } catch (error) {
+      setLoadError(error.message);
+      return [];
+    }
   }, []);
 
-  const handleCancel = async (reservationId) => {
+  const checkingPayment = usePaymentCheck(paidId, loadReservations);
+  const paidStatus = reservations.find(
+    (item) => String(item.id) === paidId,
+  )?.status;
+
+  useEffect(() => {
+    if (!paidId) loadReservations(); // otherwise the payment check loads them
+  }, [paidId, loadReservations]);
+
+  const handlePay = async (reservationId) => {
     setErrorMessage("");
+    setBusyId(reservationId);
     try {
-      await cancelReservation(reservationId);
-      setReservations((prev) => prev.filter((res) => res.id !== reservationId));
+      await goToPayment(reservationId);
     } catch (error) {
       setErrorMessage(error.message);
     }
+    setBusyId(null);
+  };
+
+  const handleCancel = async (reservationId) => {
+    setErrorMessage("");
+    setBusyId(reservationId);
+    try {
+      await cancelReservation(reservationId);
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+    await loadReservations();
+    setBusyId(null);
   };
 
   return (
     <div className={styles.container}>
+      {checkingPayment && <p>Checking your payment...</p>}
+      {!checkingPayment && paidStatus === "confirmed" && (
+        <SuccessMessage message="Payment received. Your booking is confirmed." />
+      )}
+      {/* no status: the hold ran out before any payment arrived */}
+      {paidId &&
+        !checkingPayment &&
+        !loadError &&
+        (paidStatus === "held" || !paidStatus) && (
+          <ErrorMessage message="Payment not received yet" />
+        )}
+
       <h2>All of your reservations</h2>
 
       <select
@@ -52,14 +94,20 @@ const ReservationsHistory = () => {
 
       <h2>Total: {filterdReservations.length}</h2>
 
-      <ErrorMessage message={errorMessage} />
+      <ErrorMessage message={errorMessage || loadError} />
 
       <div className={styles.cardsContainer}>
         {filterdReservations.map((reservation) => (
           <ReservationCard
             key={reservation.id}
             reservation={reservation}
+            disabled={busyId === reservation.id}
+            checkingPayment={
+              checkingPayment && String(reservation.id) === paidId
+            }
+            onPay={() => handlePay(reservation.id)}
             onCancel={() => handleCancel(reservation.id)}
+            onExpire={loadReservations}
           />
         ))}
       </div>

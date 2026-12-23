@@ -1,4 +1,5 @@
 import { formatPeriod } from "../../../services/fieldTime";
+import { STATUS_LABELS } from "../../../services/reservationStatus";
 import styles from "./styles/ReservationCard.module.css";
 
 const ReservationCard = ({ reservation, timezone }) => {
@@ -26,6 +27,9 @@ const ReservationCard = ({ reservation, timezone }) => {
           </p>
         </>
       )}
+      <p>
+        Status: <span>{STATUS_LABELS[reservation.status]}</span>
+      </p>
       <p>
         Price: <span>{reservation.price} lei</span>
       </p>

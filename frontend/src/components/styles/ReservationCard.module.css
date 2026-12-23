@@ -23,6 +23,17 @@
   color: black;
 }
 
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.buttons button:disabled {
+  background-color: #ccc;
+  cursor: not-allowed;
+}
+
 .delete {
   background-color: #b00020;
 }

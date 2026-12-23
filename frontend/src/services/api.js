@@ -7,7 +7,9 @@ const fetchData = async (url, options = {}) => {
     if (!response.ok) {
       // a proxy error page (e.g. 502 from nginx) is HTML, not JSON
       const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.message || `Error: ${response.status}`);
+      const error = new Error(errorData.message || `Error: ${response.status}`);
+      error.status = response.status;
+      throw error;
     }
 
     return response;
@@ -123,6 +125,15 @@ export const bookField = async (fieldId, startsAt, minutes, bookingKey) => {
   return fetchData("/reservations", options);
 };
 
+export const payReservation = async (reservationId) => {
+  const options = {
+    method: "POST",
+    credentials: "include",
+  };
+
+  return fetchData(`/reservations/${reservationId}/pay`, options);
+};
+
 export const postField = async (data) => {
   const options = {
     method: "POST",
@@ -160,11 +171,14 @@ export const cancelReservation = async (reservationId) => {
   return fetchData(`/reservations/${reservationId}`, options);
 };
 
-export const makeReservation = async (formData) => {
+export const makeReservation = async (formData, bookingKey) => {
   const options = {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key": bookingKey,
+    },
     body: JSON.stringify(formData),
   };
 
