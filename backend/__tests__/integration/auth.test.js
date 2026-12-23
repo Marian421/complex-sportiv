@@ -24,6 +24,15 @@ test("register, log in, read my profile, log out", async () => {
     .send({ email: ana.email, password: ana.password });
   expect(loggedIn.status).toBe(200);
   expect(loggedIn.headers["set-cookie"][0]).toMatch(/HttpOnly/);
+
+  // supertest drops Secure cookies on plain http, so pass it by hand
+  const cookie = loggedIn.headers["set-cookie"][0].split(";")[0];
+  const me = await client.get("/auth/me").set("Cookie", cookie);
+  expect(me.body.email).toBe(ana.email);
+  const out = await client.post("/auth/logout").set("Cookie", cookie);
+  expect(out.headers["set-cookie"][0]).toMatch(
+    /^token=;.*Expires=Thu, 01 Jan 1970/,
+  );
 });
 
 test("registering the same email twice is refused", async () => {

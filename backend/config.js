@@ -29,7 +29,10 @@ module.exports = {
   },
   email: {
     provider: isTest ? "memory" : env.EMAIL_PROVIDER || "sendgrid",
-    from: env.EMAIL_FROM || "no-reply@complex-sportiv.local",
+    from:
+      !isTest && (env.EMAIL_PROVIDER || "sendgrid") === "sendgrid"
+        ? required("EMAIL_FROM") // SendGrid only accepts a verified sender
+        : env.EMAIL_FROM || "no-reply@complex-sportiv.local",
     smtpUrl: env.SMTP_URL || "smtp://localhost:1025",
     sendgridKey: env.SENDGRID_API_KEY,
   },

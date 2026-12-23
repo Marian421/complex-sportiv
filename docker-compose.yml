@@ -4,7 +4,7 @@ name: complex-sportiv
 
 x-api: &api
   build: ./backend
-  image: complex-sportiv-api
+  image: ${COMPOSE_PROJECT_NAME:-complex-sportiv}-api
   environment: &api-env
     DATABASE_URL: postgres://app:app@postgres:5432/complex_sportiv
     JWT_SECRET: ${JWT_SECRET:-local-development-only}
@@ -26,7 +26,7 @@ services:
     ports: ["127.0.0.1:5433:5432"]
     volumes: [postgres-data:/var/lib/postgresql]
     healthcheck:
-      test: pg_isready -U app -d complex_sportiv
+      test: pg_isready -h 127.0.0.1 -U app -d complex_sportiv
       interval: 2s
       retries: 20
 

@@ -24,6 +24,7 @@ const FieldDetails = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState(null);
+  const [bookingKey, setBookingKey] = useState(null);
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [bookingError, setBookingError] = useState("");
@@ -35,6 +36,8 @@ const FieldDetails = () => {
     }
     setBookingError("");
     setSelectedSlot(slot);
+    // One key per decision to book: pressing "Yes" again repeats the same booking
+    setBookingKey(crypto.randomUUID());
     setIsModalOpen(true);
   };
 
@@ -68,7 +71,7 @@ const FieldDetails = () => {
     setBookingError("");
     setLoading(true);
     try {
-      await bookField(fieldId, selectedSlot.slot_id, dateToUse);
+      await bookField(fieldId, selectedSlot.slot_id, dateToUse, bookingKey);
       closeModal();
     } catch (error) {
       setBookingError(error.message);

@@ -17,7 +17,9 @@ cleanup() {
 docker compose -f "$root/docker-compose.yml" stop >/dev/null 2>&1
 git -C "$root" worktree add --detach --force "$copy" "phase-$phase-$moment" >/dev/null 2>&1
 trap cleanup EXIT
+# older tags have a fixed image name: keep the demo from replacing yours
+sed -i "s/image: complex-sportiv-api/image: cs-demo-api/" "$copy/docker-compose.yml"
 echo "Building phase-$phase-$moment ..."
-compose up -d --build --wait-timeout 90 >/dev/null 2>&1
+compose up -d --build --wait-timeout 90 >"$copy/up.log" 2>&1 || { cat "$copy/up.log"; exit 1; }
 until curl -sf localhost:3000/api/healthz >/dev/null; do sleep 1; done
 node "$copy"/demos/"$phase"-*.mjs
