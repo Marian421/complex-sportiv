@@ -4,6 +4,7 @@ const { Queue, Worker } = require("bullmq");
 const config = require("./config");
 const pool = require("./db");
 const { withTransaction } = require("./db");
+const { redis } = require("./redis");
 const outbox = require("./repositories/outbox");
 const housekeeping = require("./repositories/housekeeping");
 const reservationService = require("./services/reservationService");
@@ -102,7 +103,10 @@ if (require.main === module) {
   console.log("Worker started");
   for (const signal of ["SIGTERM", "SIGINT"]) {
     process.once(signal, async () => {
+      // Unfinished jobs are safe: they are still in the outbox
+      setTimeout(() => process.exit(1), 15000).unref();
       await stop();
+      redis.disconnect();
       await pool.end();
     });
   }

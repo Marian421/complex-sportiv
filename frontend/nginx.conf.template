@@ -1,3 +1,15 @@
+# ${...} is filled in when the container starts, from its environment.
+resolver ${NGINX_LOCAL_RESOLVERS} valid=2s;
+
+# All copies of the API behind one name. "resolve" asks DNS again and again, so
+# copies can come and go while Nginx keeps running.
+upstream api {
+    zone api 64k;
+    least_conn; # the copy with the fewest open requests goes first
+    server ${API_HOST}:${API_PORT} resolve max_fails=1 fail_timeout=3s;
+    keepalive 32;
+}
+
 server {
     listen 8080;
     root /usr/share/nginx/html;
@@ -5,17 +17,18 @@ server {
     # field images can be up to 5 MB (the API's limit); the nginx default is 1 MB
     client_max_body_size 6m;
 
-    # Docker's own DNS. With a variable in proxy_pass, nginx looks up "api" at request time:
-    # it starts even if the API is down, and finds new replicas within 5s.
-    resolver 127.0.0.11 valid=5s;
-
     location /api/ {
-        # must be before rewrite: "break" also stops later "set" lines
-        set $api_upstream http://api:5000;
+        proxy_pass http://api/; # the final "/" replaces "/api/"
 
-        # with a variable, proxy_pass can't strip the prefix itself
-        rewrite ^/api/(.*)$ /$1 break;
-        proxy_pass $api_upstream;
+        # Reuse connections to the API instead of opening one per request
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+
+        # Can't connect to a copy? Try another one. Nginx never repeats a POST
+        # that was already sent, because it can't know if it was handled.
+        proxy_connect_timeout 2s;
+        proxy_next_upstream error timeout;
+        proxy_next_upstream_tries 3;
 
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;

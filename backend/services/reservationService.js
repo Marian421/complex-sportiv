@@ -7,7 +7,7 @@ const outbox = require("../repositories/outbox");
 const payments = require("../repositories/payments");
 const users = require("../repositories/users");
 const reservations = require("../repositories/reservations");
-const { invalidate } = require("./cache");
+const calendar = require("./calendar");
 const { once } = require("./idempotency");
 const { EXCLUSION_VIOLATION } = require("../utils/pgErrors");
 const { MAX_DAYS_AHEAD, MAX_HOLDS } = require("../utils/bookingRules");
@@ -69,7 +69,7 @@ exports.book = async (user, booking, idempotencyKey) => {
       });
     }),
   );
-  if (reservation) await invalidate(`field:${booking.fieldId}`);
+  if (reservation) await calendar.changed(booking.fieldId);
   return response;
 };
 
@@ -79,7 +79,7 @@ exports.bookForGuest = async (admin, booking, idempotencyKey) => {
       createReservation(db, { ...booking, createdBy: admin.userId }),
     ),
   );
-  if (reservation) await invalidate(`field:${booking.fieldId}`);
+  if (reservation) await calendar.changed(booking.fieldId);
   return response;
 };
 
@@ -96,7 +96,7 @@ exports.cancel = async (user, id) => {
     }
     return reservation;
   });
-  if (cancelled) return invalidate(`field:${cancelled.field_id}`);
+  if (cancelled) return calendar.changed(cancelled.field_id);
 
   if (await reservations.isOwned(id, user.userId)) {
     throw new AppError(400, "This reservation can no longer be cancelled");
@@ -107,6 +107,6 @@ exports.cancel = async (user, id) => {
 // Called by the worker every few seconds.
 exports.expireHolds = async () => {
   for (const fieldId of await reservations.expireHolds(pool)) {
-    await invalidate(`field:${fieldId}`);
+    await calendar.changed(fieldId);
   }
 };

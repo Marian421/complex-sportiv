@@ -7,6 +7,7 @@ const { availabilityQuery } = require("../validators/fieldsValidator");
 
 router.get("/", fieldsController.list);
 router.get("/:id/hours", validate(idParam, "params"), fieldsController.hours);
+router.get("/:id/events", validate(idParam, "params"), fieldsController.events);
 router.get(
   "/:id/availability",
   validate(idParam, "params"),

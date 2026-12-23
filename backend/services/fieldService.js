@@ -4,6 +4,7 @@ const fields = require("../repositories/fields");
 const reservations = require("../repositories/reservations");
 
 const { cached, invalidate } = require("./cache");
+const calendar = require("./calendar");
 
 const { MAX_DAYS_AHEAD } = require("../utils/bookingRules");
 
@@ -40,7 +41,7 @@ exports.remove = async (id) => {
     await fields.softDelete(db, id);
   });
   await invalidate("fields");
-  await invalidate(`field:${id}`);
+  await calendar.changed(id);
 };
 
 // Existing bookings stay valid even if they fall outside the new hours.
@@ -50,5 +51,5 @@ exports.setHours = async (id, hours) => {
       throw new AppError(404, "Field not found");
     await fields.setHours(db, id, hours);
   });
-  await invalidate(`field:${id}`);
+  await calendar.changed(id);
 };

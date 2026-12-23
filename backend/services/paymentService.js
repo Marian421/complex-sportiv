@@ -6,7 +6,7 @@ const fields = require("../repositories/fields");
 const outbox = require("../repositories/outbox");
 const payments = require("../repositories/payments");
 const reservations = require("../repositories/reservations");
-const { invalidate } = require("./cache");
+const calendar = require("./calendar");
 const paymentProvider = require("./paymentProvider");
 const formatPeriod = require("../utils/formatPeriod");
 
@@ -78,5 +78,5 @@ exports.handleEvent = async (event) => {
       await outbox.add(db, "refund", { paymentId: payment.id, reservationId });
     }
   });
-  await invalidate(`field:${payment.field_id}`);
+  await calendar.changed(payment.field_id);
 };

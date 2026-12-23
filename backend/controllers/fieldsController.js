@@ -1,3 +1,4 @@
+const calendar = require("../services/calendar");
 const fieldService = require("../services/fieldService");
 const fields = require("../repositories/fields");
 
@@ -12,4 +13,16 @@ exports.hours = async (req, res) => {
 exports.availability = async (req, res) => {
   const { id, date, minutes } = req.valid;
   res.json(await fieldService.availability(id, date, minutes));
+};
+
+// Server-Sent Events: a response that never ends. We write a line whenever the
+// field's calendar changes, and the browser then asks for the availability.
+exports.events = (req, res) => {
+  res.set({
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache",
+    "X-Accel-Buffering": "no", // Nginx: pass every line on immediately
+  });
+  res.flushHeaders();
+  calendar.addViewer(req.valid.id, res);
 };

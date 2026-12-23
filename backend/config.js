@@ -15,8 +15,14 @@ module.exports = {
   port: Number(env.PORT || 5000),
   databaseUrl: env.DATABASE_URL, // when unset, pg falls back to PGHOST, PGUSER...
   // "PRODUCTION" is what the live server sets today
+  // Per process. Copies x this must stay under Postgres' max_connections (100)
+  databasePoolSize: Number(env.DATABASE_POOL_SIZE || 10),
+  drainSeconds: Number(env.DRAIN_SECONDS || 3),
   databaseSsl: env.DATABASE_SSL === "true" || env.NODE_ENV === "PRODUCTION",
   redisUrl: env.REDIS_URL || "redis://localhost:6380",
+  // Only needed when several test runs share one Redis: channels, unlike keys,
+  // are not separated by database number
+  redisPrefix: env.REDIS_PREFIX || "main",
   // Load tests come from one address, so they need more room than a person
   rateLimitFactor: Number(env.RATE_LIMIT_FACTOR || 1),
   // How many proxies sit in front of us and add to X-Forwarded-For

@@ -3,6 +3,9 @@ const config = require("./config");
 
 const pool = new Pool({
   connectionString: config.databaseUrl,
+  max: config.databasePoolSize,
+  connectionTimeoutMillis: 3000, // all connections busy: say so, don't queue
+  statement_timeout: 5000, // one runaway query must not hold a connection
   ssl: config.databaseSsl ? { rejectUnauthorized: false } : undefined,
 });
 
