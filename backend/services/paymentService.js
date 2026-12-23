@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const config = require("../config");
 const { withTransaction } = require("../db");
+const log = require("../observability/log");
 const AppError = require("../errors");
 const fields = require("../repositories/fields");
 const outbox = require("../repositories/outbox");
@@ -30,7 +31,7 @@ exports.startPayment = async (user, reservationId) => {
     });
     return { url };
   } catch (err) {
-    console.error("Checkout failed:", err.message);
+    log.error({ error: err.message }, "checkout failed");
     throw new AppError(502, "Payments are not available right now. Try again");
   }
 };

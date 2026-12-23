@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 5s
+
+rule_files: [alerts.yml]
+
+scrape_configs:
+  # DNS returns one address per copy, so every copy is measured on its own
+  - job_name: api
+    dns_sd_configs: [{ names: [api], type: A, port: 9100, refresh_interval: 5s }]
+  - job_name: worker
+    dns_sd_configs: [{ names: [worker], type: A, port: 9100, refresh_interval: 5s }]

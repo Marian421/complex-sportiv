@@ -1,11 +1,21 @@
+const { context: otel, propagation } = require("@opentelemetry/api");
+const context = require("../observability/context");
 const pool = require("../db");
+
+// Who is asking: the request id, and the trace in its standard text form.
+const currentContext = () => {
+  const carrier = {};
+  propagation.inject(otel.active(), carrier);
+  return { requestId: context.getStore()?.requestId, ...carrier };
+};
 
 const waiting = "done_at IS NULL AND failed_at IS NULL";
 
 exports.add = (db, type, payload) =>
-  db.query("INSERT INTO outbox (type, payload) VALUES ($1, $2)", [
+  db.query("INSERT INTO outbox (type, payload, context) VALUES ($1, $2, $3)", [
     type,
     JSON.stringify(payload),
+    JSON.stringify(currentContext()),
   ]);
 
 // Rows that still need to go to the queue. SKIP LOCKED: if a second worker is
@@ -28,7 +38,7 @@ exports.markEnqueued = (db, ids) =>
 
 exports.findWaiting = async (id) => {
   const { rows } = await pool.query(
-    `SELECT id, type, payload FROM outbox WHERE id = $1 AND ${waiting}`,
+    `SELECT id, type, payload, context FROM outbox WHERE id = $1 AND ${waiting}`,
     [id],
   );
   return rows[0];

@@ -1,3 +1,4 @@
+require("./observability/tracing"); // first, before anything it measures
 // The second process: same code and image as the API, but it answers no
 // requests. It does the work that nobody should have to wait for.
 const { Queue, Worker } = require("bullmq");
@@ -8,6 +9,8 @@ const { redis } = require("./redis");
 const outbox = require("./repositories/outbox");
 const housekeeping = require("./repositories/housekeeping");
 const reservationService = require("./services/reservationService");
+const log = require("./observability/log");
+const metrics = require("./observability/metrics");
 const jobs = require("./services/jobs");
 
 const ATTEMPTS = 8; // waits 2, 4, 8 ... seconds: gives up after ~4 minutes
@@ -29,16 +32,18 @@ const startWorker = ({ backoff = 2000, pollEvery = 500 } = {}) => {
     concurrency: 5,
   });
   worker.on("failed", async (job, err) => {
-    console.error(
-      `Job ${job?.data.id} attempt ${job?.attemptsMade}: ${err.message}`,
+    log.warn(
+      { jobId: job?.data.id, attempt: job?.attemptsMade, error: err.message },
+      "job failed",
     );
     if (job?.attemptsMade >= ATTEMPTS) {
-      await outbox.markFailed(job.data.id, err.message).catch(console.error);
+      await outbox.markFailed(job.data.id, err.message).catch(logOnce);
     }
   });
   let lastError;
   const logOnce = (err) => {
-    if (err.message !== lastError) console.error("Worker:", err.message);
+    if (err.message !== lastError)
+      log.error({ error: err.message }, "worker problem");
     lastError = err.message;
   };
   worker.on("error", logOnce);
@@ -100,7 +105,9 @@ module.exports = startWorker;
 
 if (require.main === module) {
   const stop = startWorker();
-  console.log("Worker started");
+  metrics.serve();
+  metrics.reportOutbox();
+  log.info("worker started");
   for (const signal of ["SIGTERM", "SIGINT"]) {
     process.once(signal, async () => {
       // Unfinished jobs are safe: they are still in the outbox

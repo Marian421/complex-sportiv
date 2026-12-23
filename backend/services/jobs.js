@@ -1,4 +1,8 @@
 const crypto = require("crypto");
+const { context: otel, propagation, trace } = require("@opentelemetry/api");
+const context = require("../observability/context");
+const log = require("../observability/log");
+const { jobs } = require("../observability/metrics");
 const config = require("../config");
 const pool = require("../db");
 const payments = require("../repositories/payments");
@@ -11,6 +15,8 @@ const sha256 = require("../utils/sha256");
 const formatPeriod = require("../utils/formatPeriod");
 const sendResetEmail = require("../emails/sendResetEmail");
 const sendReservationConfirmation = require("../emails/sendReservationEmail");
+
+const tracer = trace.getTracer("jobs");
 
 // What the worker can do. A job carries ids, not data: by the time it runs,
 // the booking may have changed, so each handler looks up the current state.
@@ -46,7 +52,26 @@ const handlers = {
 exports.perform = async (id) => {
   const job = await outbox.findWaiting(id);
   if (!job) return;
-  if (!handlers[job.type]) throw new Error(`Unknown job type ${job.type}`);
-  await handlers[job.type](job.payload);
-  await outbox.markDone(id);
+  const { requestId, ...carrier } = job.context;
+  // Continue the trace of the request that asked for this
+  await otel.with(propagation.extract(otel.active(), carrier), () =>
+    tracer.startActiveSpan(`job ${job.type}`, (span) =>
+      context.run({ requestId, jobId: id }, async () => {
+        try {
+          if (!handlers[job.type])
+            throw new Error(`Unknown job type ${job.type}`);
+          await handlers[job.type](job.payload);
+          await outbox.markDone(id);
+          jobs.inc({ type: job.type, result: "done" });
+          log.info({ type: job.type }, "job done");
+        } catch (err) {
+          span.recordException(err);
+          jobs.inc({ type: job.type, result: "failed" });
+          throw err;
+        } finally {
+          span.end();
+        }
+      }),
+    ),
+  );
 };

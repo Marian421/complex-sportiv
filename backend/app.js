@@ -4,6 +4,7 @@ const helmet = require("helmet");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 
+const observe = require("./middleware/observe.js");
 const checkOrigin = require("./middleware/checkOrigin.js");
 const errorHandler = require("./middleware/errorHandler.js");
 const webhooks = require("./controllers/webhooksController.js");
@@ -18,6 +19,7 @@ const admin = require("./routes/admin.js");
 const app = express();
 app.set("trust proxy", config.trustProxyHops); // so req.ip is the visitor
 
+app.use(observe);
 app.use((req, res, next) => {
   res.set("X-Served-By", os.hostname()); // which copy answered
   // While stopping, ask the proxy not to reuse this connection

@@ -12,6 +12,9 @@ const required = (name) => {
 
 module.exports = {
   isTest,
+  serviceName: env.OTEL_SERVICE_NAME || "api",
+  logLevel: env.LOG_LEVEL || "info",
+  metricsPort: Number(env.METRICS_PORT || 9100),
   port: Number(env.PORT || 5000),
   databaseUrl: env.DATABASE_URL, // when unset, pg falls back to PGHOST, PGUSER...
   // "PRODUCTION" is what the live server sets today

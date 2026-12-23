@@ -1,4 +1,5 @@
 const Redis = require("ioredis");
+const log = require("./observability/log");
 const config = require("./config");
 
 // Redis makes things faster, but Postgres holds the truth. So a Redis problem
@@ -14,11 +15,11 @@ let up; // log changes only, not every failed reconnect
 const changed = (now, detail = "") => {
   if (up === now) return;
   up = now;
-  if (config.isTest) return;
-  console.log(now ? "Redis is up" : `Redis is down, using plan B ${detail}`);
+  if (now) log.info("Redis is up");
+  else log.warn({ error: detail }, "Redis is down, using plan B");
 };
 redis.on("ready", () => changed(true));
-redis.on("error", (err) => changed(false, `(${err.message})`));
+redis.on("error", (err) => changed(false, err.message));
 redis.on("close", () => up && changed(false));
 
 // Runs fn, or returns the fallback if Redis can't answer.

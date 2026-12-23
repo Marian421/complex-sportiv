@@ -1,3 +1,4 @@
+const log = require("../observability/log");
 const AppError = require("../errors");
 
 const UNAVAILABLE =
@@ -17,11 +18,11 @@ const errorHandler = (err, req, res, next) => {
   }
   // Postgres is unreachable, or all connections are busy
   if (UNAVAILABLE.test(`${err.code} ${err.message}`)) {
-    console.error("Database unavailable:", err.message);
+    log.error({ error: err.message }, "database unavailable");
     res.set("Retry-After", "5");
     return res.status(503).json({ message: "Too busy, try again in a moment" });
   }
-  console.error(err);
+  log.error({ err }, "unexpected error");
   res.status(500).json({ message: "Server error" });
 };
 

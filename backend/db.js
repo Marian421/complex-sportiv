@@ -10,7 +10,12 @@ const pool = new Pool({
 });
 
 // Without this handler, an idle connection dropped by Postgres crashes Node.
-pool.on("error", (err) => console.error("Idle database client:", err.message));
+pool.on("error", (err) =>
+  require("./observability/log").warn(
+    { error: err.message },
+    "lost an idle database connection",
+  ),
+);
 
 module.exports = pool;
 

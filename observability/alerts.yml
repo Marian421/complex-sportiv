@@ -1,0 +1,25 @@
+# Alerts are about what people notice, not about every technical detail.
+groups:
+  - name: complex-sportiv
+    rules:
+      - alert: ManyErrors
+        expr: |
+          sum(rate(http_request_duration_seconds_count{status=~"5.."}[5m]))
+            / sum(rate(http_request_duration_seconds_count[5m])) > 0.02
+        for: 5m
+        annotations: { summary: "More than 2% of requests fail" }
+
+      - alert: SlowAnswers
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) > 0.5
+        for: 10m
+        annotations: { summary: "1 in 20 requests takes longer than 0.5 s" }
+
+      - alert: EmailsStuck
+        expr: max(outbox_jobs{state="oldest_waiting_seconds"}) > 300 or absent(outbox_jobs)
+        for: 2m
+        annotations: { summary: "Background jobs wait over 5 minutes, or no worker is running" }
+
+      - alert: JobsGaveUp
+        expr: max(outbox_jobs{state="failed"}) > 0
+        annotations: { summary: "Run: npm run jobs. Fix the cause, then: npm run jobs -- retry" }

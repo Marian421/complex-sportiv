@@ -1,3 +1,4 @@
+const { cache } = require("../observability/metrics");
 const { tryRedis } = require("../redis");
 
 // Values belong to a group (for example "field:3"). Each group has a version
@@ -21,8 +22,12 @@ exports.cached = async (group, name, ttlSeconds, load) => {
 
   if (version !== undefined) {
     const hit = await tryRedis((r) => r.get(key));
-    if (hit) return JSON.parse(hit);
+    if (hit) {
+      cache.inc({ result: "hit" });
+      return JSON.parse(hit);
+    }
   }
+  cache.inc({ result: version === undefined ? "no_redis" : "miss" });
 
   // 100 people asking for the same missing value cause one query, not 100.
   if (!loading.has(key)) {
