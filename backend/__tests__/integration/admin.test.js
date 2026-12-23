@@ -32,7 +32,7 @@ test("an admin adds a field with a picture that can be downloaded", async () => 
       price_per_hour: "90",
     })
     .attach("image", png, { filename: "a.png", contentType: "image/png" });
-  expect(res.status).toBe(200);
+  expect(res.status).toBe(201);
   const image = await request(app).get(res.body.image_path.replace("/api", ""));
   expect(image.status).toBe(200);
 });
@@ -48,7 +48,7 @@ test("an admin books for a guest and sees it on that day", async () => {
     date,
     slotId: 2,
   });
-  expect(made.status).toBe(200);
+  expect(made.status).toBe(201);
   const day = await admin.get(
     `/admin/see-reservations?fieldId=${field.id}&date=${date}`,
   );

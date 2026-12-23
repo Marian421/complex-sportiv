@@ -25,15 +25,15 @@ router.get(
 );
 router.post(
   "/book/:fieldId/:slot_id",
+  authenticateToken,
   validate(bookSlotParams, "params"),
   validate(bookSlotQuery, "query"),
-  authenticateToken,
   fieldsController.bookSlot,
 );
 router.delete(
   "/cancel-reservation/:reservationId",
-  validate(cancelReservationParams, "params"),
   authenticateToken,
+  validate(cancelReservationParams, "params"),
   fieldsController.cancelReservation,
 );
 

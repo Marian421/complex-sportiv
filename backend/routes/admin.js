@@ -12,31 +12,26 @@ const {
   addField,
 } = require("../validators/adminValidator");
 
+// Who are you, may you be here? Only then look at the input.
+router.use(authenticateToken, checkAdminRole);
+
 router.post(
   "/make-reservation",
   validate(makeReservation),
-  authenticateToken,
-  checkAdminRole,
   adminController.makeReservation,
 );
 router.get(
   "/see-reservations",
   validate(seeReservationsQuery, "query"),
-  authenticateToken,
-  checkAdminRole,
   adminController.seeReservations,
 );
 router.delete(
   "/delete-field",
   validate(deleteField),
-  authenticateToken,
-  checkAdminRole,
   adminController.deleteField,
 );
 router.post(
   "/add-field",
-  authenticateToken,
-  checkAdminRole,
   upload.single("image"),
   validate(addField),
   adminController.addField,

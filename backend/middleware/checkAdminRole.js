@@ -1,8 +1,9 @@
+const AppError = require("../errors");
+
 const checkAdminRole = (req, res, next) => {
   if (req.user.role !== "admin") {
-    return res.status(403).json({ message: "Access denied. Admins only" });
+    throw new AppError(403, "Access denied. Admins only");
   }
-
   next();
 };
 

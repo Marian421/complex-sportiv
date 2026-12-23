@@ -63,13 +63,13 @@ test("a reset link arrives by email and changes the password", async () => {
   const verified = await request(app)
     .post("/auth/verify-reset-code")
     .send({ code });
-  const cookie = verified.headers["set-cookie"]
-    .map((c) => c.split(";")[0])
-    .join("; ");
-  const reset = await request(app)
-    .post("/auth/reset-password")
-    .set("Cookie", cookie)
-    .send({ newPassword: "brand-new-1" });
+  expect(verified.status).toBe(200);
+  expect(verified.headers["set-cookie"]).toBeUndefined(); // a link is not a login
+
+  const useLink = (newPassword) =>
+    request(app).post("/auth/reset-password").send({ code, newPassword });
+  const reset = await useLink("brand-new-1");
+  expect((await useLink("another-one")).status).toBe(404); // works once
   expect(reset.status).toBe(200);
 
   const login = (password) =>
@@ -85,4 +85,42 @@ test("a deleted account can no longer log in", async () => {
     .post("/auth/login")
     .send({ email: ana.email, password: "password1" });
   expect(res.status).toBe(401);
+});
+
+test("login gives no hint about which emails have an account", async () => {
+  await createUser("ana");
+  const attempt = (email) =>
+    request(app).post("/auth/login").send({ email, password: "wrong-one" });
+  const known = await attempt("ana@example.com");
+  const unknown = await attempt("nobody@example.com");
+  expect([unknown.status, unknown.body]).toEqual([known.status, known.body]);
+});
+
+test("a reset for an unknown email looks the same and sends nothing", async () => {
+  await createUser("ana");
+  const known = await request(app)
+    .post("/auth/reset")
+    .send({ email: ana.email });
+  outbox.length = 0;
+  const unknown = await request(app)
+    .post("/auth/reset")
+    .send({ email: "x@example.com" });
+  expect([unknown.status, unknown.body]).toEqual([known.status, known.body]);
+  expect(outbox).toEqual([]);
+});
+
+test("reset codes are not readable in the database", async () => {
+  await createUser("ana");
+  await request(app).post("/auth/reset").send({ email: ana.email });
+  const { rows } = await pool.query("SELECT code FROM reset_password");
+  expect(outbox[0].text).not.toContain(rows[0].code);
+});
+
+test("another website can't use my cookie", async () => {
+  const client = await loginAs("ana");
+  const res = await client
+    .delete("/auth/delete-account")
+    .set("Origin", "https://evil.example");
+  expect(res.status).toBe(403);
+  expect((await client.get("/auth/me")).status).toBe(200);
 });

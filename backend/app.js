@@ -1,7 +1,10 @@
 const express = require("express");
+const helmet = require("helmet");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 
+const checkOrigin = require("./middleware/checkOrigin.js");
+const errorHandler = require("./middleware/errorHandler.js");
 const config = require("./config");
 const auth = require("./routes/auth.js");
 const fields = require("./routes/fields.js");
@@ -9,6 +12,7 @@ const admin = require("./routes/admin.js");
 
 const app = express();
 
+app.use(helmet());
 app.use(cors({ origin: config.corsOrigins, credentials: true }));
 app.use(cookieParser());
 app.use(express.json());
@@ -16,8 +20,12 @@ app.use("/uploads", express.static(config.images.dir));
 
 app.get("/healthz", (req, res) => res.json({ status: "ok" }));
 
+app.use(checkOrigin);
 app.use("/auth", auth);
 app.use("/fields", fields);
 app.use("/admin", admin);
+
+app.use((req, res) => res.status(404).json({ message: "Not found" }));
+app.use(errorHandler);
 
 module.exports = app;

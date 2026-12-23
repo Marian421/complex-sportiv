@@ -52,3 +52,13 @@ test("I can cancel my booking", async () => {
   );
   expect((await ana.get("/fields/reservations-history")).body).toEqual([]);
 });
+
+test("I can't cancel someone else's booking", async () => {
+  const ana = await loginAs("ana");
+  const bogdan = await loginAs("bogdan");
+  const { id } = (await book(ana, await createField())).body;
+  expect((await bogdan.delete(`/fields/cancel-reservation/${id}`)).status).toBe(
+    404,
+  );
+  expect((await ana.get("/fields/reservations-history")).body).toHaveLength(1);
+});

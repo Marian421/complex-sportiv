@@ -22,7 +22,6 @@ router.post(
 router.post(
   "/reset-password",
   validate(newPasswordSchema),
-  authenticateToken,
   authController.resetPassword,
 );
 router.get("/me", authenticateToken, authController.getMe);

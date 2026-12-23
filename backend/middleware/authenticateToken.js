@@ -1,20 +1,17 @@
 const jwt = require("jsonwebtoken");
 const config = require("../config");
+const AppError = require("../errors");
 
 const authenticateToken = (req, res, next) => {
-  const token = req.cookies.token;
-
-  if (!token) {
-    return res.status(401).json({ message: "Access denied, token missing" });
-  }
+  const { token } = req.cookies;
+  if (!token) throw new AppError(401, "Please log in");
 
   try {
-    const verified = jwt.verify(token, config.jwtSecret);
-    req.user = verified;
-    next();
+    req.user = jwt.verify(token, config.jwtSecret);
   } catch {
-    res.status(403).json({ message: "Invalid token" });
+    throw new AppError(401, "Please log in again");
   }
+  next();
 };
 
 module.exports = authenticateToken;
