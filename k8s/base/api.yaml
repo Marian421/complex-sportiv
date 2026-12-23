@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: uploads
+spec:
+  # "Once" means one NODE, not one pod. Enough while all copies run on
+  # storage01. With more worker nodes this must become ReadWriteMany (NFS).
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: { storage: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector: { app: api }
+  ports:
+    - { name: http, port: 5000 }
+    - { name: metrics, port: 9100 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: api }
+  strategy:
+    # First a new pod that is ready, only then stop an old one
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels: { app: api, uses-database: "true", uses-redis: "true" }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "9100" }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false # else a Service "api" sets API_PORT in every pod
+      terminationGracePeriodSeconds: 25 # more than DRAIN_SECONDS + 10
+      securityContext: { runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, runAsNonRoot: true }
+      containers:
+        - name: api
+          image: complex-sportiv-api
+          ports:
+            - { name: http, containerPort: 5000 }
+            - { name: metrics, containerPort: 9100 }
+          envFrom:
+            - configMapRef: { name: app-config }
+            - secretRef: { name: app-secrets }
+          # Until this succeeds once, the other two probes wait
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          # No: take me out of the Service, don't restart me
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 3
+            timeoutSeconds: 4
+            failureThreshold: 2
+          # No: restart me. Never checks the database, see app.js
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 96Mi }
+            limits: { memory: 192Mi } # no CPU limit: it only makes answers slow
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: uploads, mountPath: /app/uploads }
+      volumes:
+        - name: uploads
+          persistentVolumeClaim: { claimName: uploads }
+---
+# While a node is being drained, always keep one copy running
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: api }

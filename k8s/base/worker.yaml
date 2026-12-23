@@ -1,0 +1,36 @@
+# The same image as the API with another command. No Service: nobody calls it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: worker }
+  template:
+    metadata:
+      labels: { app: worker, uses-database: "true", uses-redis: "true" }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "9100" }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false # else a Service "api" sets API_PORT in every pod
+      securityContext: { runAsUser: 1000, runAsGroup: 1000, runAsNonRoot: true }
+      containers:
+        - name: worker
+          image: complex-sportiv-api
+          command: [node, worker.js]
+          ports: [{ name: metrics, containerPort: 9100 }]
+          envFrom:
+            - configMapRef: { name: app-config }
+            - secretRef: { name: app-secrets }
+          env: [{ name: OTEL_SERVICE_NAME, value: worker }]
+          livenessProbe:
+            httpGet: { path: /healthz, port: metrics }
+            initialDelaySeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 80Mi }
+            limits: { memory: 160Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }

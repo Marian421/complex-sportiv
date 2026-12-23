@@ -1,0 +1,82 @@
+# Stand-ins for outside companies: the payment provider and the mail server.
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-provider
+spec:
+  selector: { app: payment-provider }
+  ports: [{ name: http, port: 4000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-provider
+spec:
+  selector:
+    matchLabels: { app: payment-provider }
+  template:
+    metadata:
+      labels: { app: payment-provider }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false # else a Service "api" sets API_PORT in every pod
+      securityContext: { runAsUser: 1000, runAsGroup: 1000, runAsNonRoot: true }
+      containers:
+        - name: payment-provider
+          image: complex-sportiv-payment-provider
+          ports: [{ containerPort: 4000 }]
+          env:
+            - { name: WEBHOOK_URL, value: "http://api:5000/webhooks/payments" }
+            - name: PUBLIC_URL
+              valueFrom: { configMapKeyRef: { name: app-config, key: PAYMENT_PUBLIC_URL } }
+            - name: API_KEY
+              valueFrom: { secretKeyRef: { name: app-secrets, key: PAYMENT_API_KEY } }
+            - name: WEBHOOK_SECRET
+              valueFrom: { secretKeyRef: { name: app-secrets, key: PAYMENT_WEBHOOK_SECRET } }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 4000 }
+          resources:
+            requests: { cpu: 10m, memory: 40Mi }
+            limits: { memory: 96Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit
+spec:
+  selector: { app: mailpit }
+  ports:
+    - { name: smtp, port: 1025 }
+    - { name: http, port: 8025 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailpit
+spec:
+  selector:
+    matchLabels: { app: mailpit }
+  template:
+    metadata:
+      labels: { app: mailpit }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false # else a Service "api" sets API_PORT in every pod
+      securityContext: { runAsUser: 1000, runAsGroup: 1000, runAsNonRoot: true }
+      containers:
+        - name: mailpit
+          image: axllent/mailpit
+          ports: [{ containerPort: 1025 }, { containerPort: 8025 }]
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { memory: 96Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]

@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: postgres-data }
+$patch: delete
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: uploads }
+$patch: delete
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: postgres }
+spec:
+  template:
+    spec:
+      volumes:
+        - name: data
+          persistentVolumeClaim: null
+          emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: api }
+spec:
+  template:
+    spec:
+      volumes:
+        - name: uploads
+          persistentVolumeClaim: null
+          emptyDir: {}

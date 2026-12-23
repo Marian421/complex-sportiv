@@ -1,0 +1,25 @@
+# The kubeadm cluster of Module 7. Create secrets.env first: see secrets.env.example
+resources: [../../base, ingress.yaml]
+namespace: complex-sportiv
+images:
+  # Imported by hand until CI pushes to a registry (Module 7, S17)
+  - { name: complex-sportiv-api, newTag: local }
+  - { name: complex-sportiv-web, newTag: local }
+  - { name: complex-sportiv-payment-provider, newTag: local }
+configMapGenerator:
+  - name: app-config
+    behavior: merge
+    literals:
+      - CLIENT_URL=http://complex-sportiv.lab
+      - CORS_ORIGINS=http://complex-sportiv.lab
+      - COOKIE_SECURE=false # the lab has no TLS
+      - COOKIE_SAMESITE=Lax
+      - PAYMENT_PUBLIC_URL=http://pay.complex-sportiv.lab
+      - TRUST_PROXY_HOPS=2 # Traefik, then Nginx
+secretGenerator:
+  - name: app-secrets
+    envs: [secrets.env]
+patches:
+  # No StorageClass yet. DATA IS LOST when these pods go away.
+  # Delete this patch in S10, when the NFS provisioner exists.
+  - path: no-storage-yet.yaml

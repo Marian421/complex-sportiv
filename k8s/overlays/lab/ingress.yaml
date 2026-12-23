@@ -1,0 +1,19 @@
+# Does nothing until an ingress controller runs (Module 7, S6: Traefik).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: complex-sportiv
+spec:
+  rules:
+    - host: complex-sportiv.lab
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: web, port: { name: http } } }
+    - host: pay.complex-sportiv.lab
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: payment-provider, port: { name: http } } }

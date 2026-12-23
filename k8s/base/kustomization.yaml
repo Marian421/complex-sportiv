@@ -1,0 +1,22 @@
+namespace: complex-sportiv
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - redis.yaml
+  - migrate.yaml
+  - api.yaml
+  - worker.yaml
+  - web.yaml
+  - test-services.yaml
+  - network-policies.yaml
+# Settings that are the same everywhere. An overlay adds the rest, and a change
+# gives the ConfigMap a new name, which makes the pods restart with it.
+configMapGenerator:
+  - name: app-config
+    literals:
+      - REDIS_URL=redis://redis:6379
+      - EMAIL_PROVIDER=smtp
+      - SMTP_URL=smtp://mailpit:1025
+      - IMAGE_STORAGE=local
+      - PAYMENT_PROVIDER_URL=http://payment-provider:4000
+      - DRAIN_SECONDS=5

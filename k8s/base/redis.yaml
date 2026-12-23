@@ -1,0 +1,38 @@
+# No disk on purpose. Everything in Redis can be lost: the cache fills itself
+# again, and unfinished jobs are still in the outbox table.
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector: { app: redis }
+  ports: [{ port: 6379 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+spec:
+  selector:
+    matchLabels: { app: redis }
+  template:
+    metadata:
+      labels: { app: redis }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false # else a Service "api" sets API_PORT in every pod
+      securityContext: { runAsUser: 999, runAsGroup: 999, runAsNonRoot: true }
+      containers:
+        - name: redis
+          image: redis:8-alpine
+          args: [--save, "", --maxmemory, 48mb, --maxmemory-policy, noeviction]
+          ports: [{ containerPort: 6379 }]
+          readinessProbe:
+            exec: { command: [redis-cli, ping] }
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { memory: 96Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
