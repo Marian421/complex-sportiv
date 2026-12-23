@@ -1,4 +1,5 @@
 const config = require("../config");
+const sessionService = require("../services/sessionService");
 const authService = require("../services/authService");
 
 exports.register = async (req, res) => {
@@ -7,7 +8,10 @@ exports.register = async (req, res) => {
 
 exports.login = async (req, res) => {
   const token = await authService.login(req.valid);
-  res.cookie("token", token, { ...config.cookie, maxAge: 2 * 60 * 60 * 1000 });
+  res.cookie("token", token, {
+    ...config.cookie,
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
   res.json({ message: "logged in successfully" });
 };
 
@@ -30,7 +34,8 @@ exports.getMe = async (req, res) => {
   res.json(await authService.getProfile(req.user.userId));
 };
 
-exports.logout = (req, res) => {
+exports.logout = async (req, res) => {
+  if (req.cookies.token) await sessionService.end(req.cookies.token);
   res.clearCookie("token", config.cookie);
   res.json({ message: "Logged out successfully" });
 };

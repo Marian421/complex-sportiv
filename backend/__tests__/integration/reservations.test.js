@@ -1,5 +1,6 @@
 const {
   app,
+  closeAll,
   pool,
   outbox,
   request,
@@ -12,7 +13,7 @@ const {
 } = require("../helpers/testApp");
 
 beforeEach(resetData);
-afterAll(() => pool.end());
+afterAll(closeAll);
 
 const book = async (client, ...args) =>
   client.post("/reservations").send(await booking(...args));

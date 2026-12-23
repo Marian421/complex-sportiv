@@ -1,13 +1,17 @@
+const { once } = require("events");
 const bcrypt = require("bcrypt");
 const request = require("supertest");
 const app = require("../../app");
 const pool = require("../../db");
+const { redis } = require("../../redis");
 const { outbox } = require("../../emails/sendEmail");
 
 const resetData = async () => {
   await pool.query(
     "TRUNCATE users, fields, reservations, reset_password RESTART IDENTITY CASCADE",
   );
+  if (redis.status !== "ready") await once(redis, "ready");
+  await redis.flushdb();
   outbox.length = 0;
 };
 
@@ -75,7 +79,14 @@ const booking = async (field, time = "18:00", minutes = 90, days = 2) => ({
   minutes,
 });
 
+const closeAll = async () => {
+  redis.disconnect();
+  await pool.end();
+};
+
 module.exports = {
+  redis,
+  closeAll,
   app,
   pool,
   outbox,

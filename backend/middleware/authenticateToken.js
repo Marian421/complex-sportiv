@@ -1,16 +1,10 @@
-const jwt = require("jsonwebtoken");
-const config = require("../config");
 const AppError = require("../errors");
+const sessionService = require("../services/sessionService");
 
-const authenticateToken = (req, res, next) => {
+const authenticateToken = async (req, res, next) => {
   const { token } = req.cookies;
-  if (!token) throw new AppError(401, "Please log in");
-
-  try {
-    req.user = jwt.verify(token, config.jwtSecret);
-  } catch {
-    throw new AppError(401, "Please log in again");
-  }
+  req.user = token && (await sessionService.findUser(token));
+  if (!req.user) throw new AppError(401, "Please log in");
   next();
 };
 

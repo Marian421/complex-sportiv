@@ -1,5 +1,6 @@
 const {
   app,
+  closeAll,
   pool,
   outbox,
   request,
@@ -10,7 +11,7 @@ const {
 } = require("../helpers/testApp");
 
 beforeEach(resetData);
-afterAll(() => pool.end());
+afterAll(closeAll);
 
 const times = (n, fn) =>
   Promise.all(Array.from({ length: n }, (_, i) => fn(i)));
@@ -29,7 +30,7 @@ test("30 bookings at once for one time: one winner, 29 clean refusals", async ()
 });
 
 test("40 different overlapping bookings at once: whatever wins never overlaps", async () => {
-  const ana = await loginAs("ana");
+  const people = [await loginAs("ana"), await loginAs("bogdan")];
   const field = await createField();
   const starts = [
     "16:00",
@@ -45,7 +46,7 @@ test("40 different overlapping bookings at once: whatever wins never overlaps", 
     booking(field, starts[i % 8], [60, 90, 120][i % 3]),
   );
   const all = await Promise.all(
-    bodies.map((b) => ana.post("/reservations").send(b)),
+    bodies.map((b, i) => people[i % 2].post("/reservations").send(b)),
   );
   expect(all.every((r) => [201, 409].includes(r.status))).toBe(true); // no 500s
   const { rows } = await pool.query(

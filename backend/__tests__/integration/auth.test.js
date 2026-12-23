@@ -1,5 +1,6 @@
 const {
   app,
+  closeAll,
   pool,
   outbox,
   request,
@@ -9,7 +10,7 @@ const {
 } = require("../helpers/testApp");
 
 beforeEach(resetData);
-afterAll(() => pool.end());
+afterAll(closeAll);
 
 const ana = { name: "Ana", email: "ana@example.com", password: "password1" };
 

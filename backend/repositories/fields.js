@@ -81,10 +81,12 @@ exports.isOpen = async (db, field, startsAt, minutes) => {
 };
 
 // Every possible start on that day, every 30 minutes, free or not.
-exports.availability = async (id, date, minutes) => {
+exports.availability = async (id, date, minutes, maxDaysAhead) => {
   const { rows } = await pool.query(
     `SELECT s.starts_at, s.starts_at + s.length AS ends_at,
-            s.starts_at > now() AND NOT EXISTS (
+            s.starts_at > now()
+            AND s.starts_at <= now() + $4 * INTERVAL '1 day'
+            AND NOT EXISTS (
               SELECT 1 FROM reservations r
               WHERE r.field_id = $1
                 AND r.during && tstzrange(s.starts_at, s.starts_at + s.length)
@@ -102,7 +104,7 @@ exports.availability = async (id, date, minutes) => {
        WHERE f.id = $1 AND f.deleted_at IS NULL
      ) s
      ORDER BY s.starts_at`,
-    [id, date, minutes],
+    [id, date, minutes, maxDaysAhead],
   );
   return rows;
 };

@@ -16,7 +16,11 @@ module.exports = {
   databaseUrl: env.DATABASE_URL, // when unset, pg falls back to PGHOST, PGUSER...
   // "PRODUCTION" is what the live server sets today
   databaseSsl: env.DATABASE_SSL === "true" || env.NODE_ENV === "PRODUCTION",
-  jwtSecret: isTest ? "test-secret" : required("JWT_SECRET"),
+  redisUrl: env.REDIS_URL || "redis://localhost:6380",
+  // Load tests come from one address, so they need more room than a person
+  rateLimitFactor: Number(env.RATE_LIMIT_FACTOR || 1),
+  // How many proxies sit in front of us and add to X-Forwarded-For
+  trustProxyHops: Number(env.TRUST_PROXY_HOPS || 1),
   clientUrl: env.CLIENT_URL || "https://complex-sportiv.vercel.app",
   corsOrigins: (
     env.CORS_ORIGINS ||

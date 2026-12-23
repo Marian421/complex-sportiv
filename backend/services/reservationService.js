@@ -2,12 +2,12 @@ const { withTransaction } = require("../db");
 const AppError = require("../errors");
 const fields = require("../repositories/fields");
 const reservations = require("../repositories/reservations");
+const { invalidate } = require("./cache");
 const { once } = require("./idempotency");
 const { EXCLUSION_VIOLATION } = require("../utils/pgErrors");
+const { MAX_DAYS_AHEAD } = require("../utils/bookingRules");
 const formatPeriod = require("../utils/formatPeriod");
 const sendReservationConfirmation = require("../emails/sendReservationEmail");
-
-const MAX_DAYS_AHEAD = 60;
 
 // The rules every booking must pass, whoever makes it.
 const createReservation = async (db, booking) => {
@@ -61,17 +61,26 @@ exports.book = async (user, booking, idempotencyKey) => {
       createReservation(db, { ...booking, userId: user.userId }),
     ),
   );
-  if (reservation) sendEmailWithRetry(user.email, reservation); // see phase 5
+  if (reservation) {
+    await invalidate(`field:${booking.fieldId}`);
+    sendEmailWithRetry(user.email, reservation); // see phase 5
+  }
   return response;
 };
 
-exports.bookForGuest = (admin, booking) =>
-  withTransaction((db) =>
-    createReservation(db, { ...booking, createdBy: admin.userId }),
+exports.bookForGuest = async (admin, booking, idempotencyKey) => {
+  const { response, reservation } = await withTransaction((db) =>
+    once(db, admin.userId, idempotencyKey, booking, () =>
+      createReservation(db, { ...booking, createdBy: admin.userId }),
+    ),
   );
+  if (reservation) await invalidate(`field:${booking.fieldId}`);
+  return response;
+};
 
 exports.cancel = async (user, id) => {
-  if (await reservations.cancel(id, user.userId)) return;
+  const cancelled = await reservations.cancel(id, user.userId);
+  if (cancelled) return invalidate(`field:${cancelled.field_id}`);
   if (await reservations.isOwned(id, user.userId)) {
     throw new AppError(400, "Too late to cancel: less than 30 minutes left");
   }

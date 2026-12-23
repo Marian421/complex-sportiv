@@ -1,6 +1,6 @@
 const {
   app,
-  pool,
+  closeAll,
   request,
   resetData,
   loginAs,
@@ -10,7 +10,7 @@ const {
 } = require("../helpers/testApp");
 
 beforeEach(resetData);
-afterAll(() => pool.end());
+afterAll(closeAll);
 
 test("admin routes refuse a normal user", async () => {
   const ana = await loginAs("ana");

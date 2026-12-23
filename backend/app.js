@@ -12,6 +12,7 @@ const reservations = require("./routes/reservations.js");
 const admin = require("./routes/admin.js");
 
 const app = express();
+app.set("trust proxy", config.trustProxyHops); // so req.ip is the visitor
 
 app.use(helmet());
 app.use(cors({ origin: config.corsOrigins, credentials: true }));

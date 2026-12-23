@@ -5,8 +5,12 @@ const reservationService = require("../services/reservationService");
 const { saveImage } = require("../utils/imageStorage");
 
 exports.bookForGuest = async (req, res) => {
-  const { id } = await reservationService.bookForGuest(req.user, req.valid);
-  res.status(201).json({ message: "Reservation made", id });
+  const response = await reservationService.bookForGuest(
+    req.user,
+    req.valid,
+    req.get("Idempotency-Key"),
+  );
+  res.status(201).json(response);
 };
 
 exports.daySchedule = async (req, res) => {
