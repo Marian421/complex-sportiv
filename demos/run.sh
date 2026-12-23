@@ -21,7 +21,11 @@ trap cleanup EXIT
 git -C "$copy" checkout -q "phase-$phase-after" -- demos 2>/dev/null || true
 # older tags have a fixed image name: keep the demo from replacing yours
 sed -i "s/image: complex-sportiv-api/image: cs-demo-api/" "$copy/docker-compose.yml"
+case $phase in
+6) export HOLD_SECONDS=8 ;;         # see a hold run out without waiting 10 minutes
+8) export RATE_LIMIT_FACTOR=1000 ;; # one script plays many people
+esac
 echo "Building phase-$phase-$moment ..."
-HOLD_SECONDS=8 compose up -d --build --wait-timeout 90 >"$copy/up.log" 2>&1 || { cat "$copy/up.log"; exit 1; }
+compose up -d --build --wait-timeout 90 >"$copy/up.log" 2>&1 || { cat "$copy/up.log"; exit 1; }
 until curl -sf localhost:3000/api/healthz >/dev/null; do sleep 1; done
 DEMO_PROJECT=cs-demo node "$copy"/demos/"$phase"-*.mjs
