@@ -2,12 +2,12 @@ const bcrypt = require("bcrypt");
 const config = require("../config");
 const { UNIQUE_VIOLATION } = require("../utils/pgErrors");
 const AppError = require("../errors");
+const pool = require("../db");
+const outbox = require("../repositories/outbox");
 const users = require("../repositories/users");
 const passwordResets = require("../repositories/passwordResets");
 const sessionService = require("./sessionService");
 const sha256 = require("../utils/sha256");
-const generateResetCode = require("../utils/generateResetCode");
-const sendResetEmail = require("../emails/sendResetEmail");
 
 const HASH_ROUNDS = config.isTest ? 4 : 10;
 // Compared against when the email is unknown, so both cases take equally long.
@@ -34,18 +34,9 @@ exports.login = async ({ email, password }) => {
   return sessionService.start(user.id);
 };
 
-exports.requestReset = async (email) => {
-  const user = await users.findByEmail(email);
-  if (!user) return; // the caller answers the same either way
-
-  const code = generateResetCode();
-  // Only a hash is stored: a leaked database must not contain working links.
-  await passwordResets.create(user.id, sha256(code));
-  await sendResetEmail(
-    email,
-    `${config.clientUrl}/reset/new-password?code=${code}`,
-  );
-};
+// Saves a job, whether or not the account exists. So the answer is the same,
+// takes equally long, and tells nobody which emails have accounts.
+exports.requestReset = (email) => outbox.add(pool, "password-reset", { email });
 
 exports.checkResetCode = async (code) => {
   if (!(await passwordResets.isUsable(sha256(code)))) {

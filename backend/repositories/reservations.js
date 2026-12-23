@@ -37,6 +37,19 @@ exports.findByUser = async (userId) => {
   return rows;
 };
 
+exports.findForEmail = async (id) => {
+  const { rows } = await pool.query(
+    `SELECT u.email, f.name AS field_name, f.timezone,
+            lower(r.during) AS starts_at, upper(r.during) AS ends_at
+     FROM reservations r
+     JOIN fields f ON f.id = r.field_id
+     LEFT JOIN users u ON u.id = r.user_id
+     WHERE r.id = $1`,
+    [id],
+  );
+  return rows[0];
+};
+
 // Owner, time limit and delete in one statement: nothing can change in between.
 exports.cancel = async (id, userId) => {
   const { rows } = await pool.query(

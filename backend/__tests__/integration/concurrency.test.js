@@ -1,6 +1,7 @@
 const {
   app,
   closeAll,
+  runJobs,
   pool,
   outbox,
   request,
@@ -97,6 +98,7 @@ test("the same request sent 5 times at once books once, answers 5 times", async 
   expect(statuses(all)).toEqual([201, 201, 201, 201, 201]);
   expect(new Set(all.map((r) => r.body.id)).size).toBe(1);
   expect(await countRows()).toBe(1);
+  await runJobs();
   expect(outbox).toHaveLength(1);
 });
 

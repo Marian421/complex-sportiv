@@ -8,7 +8,8 @@ const docker = (action, service) =>
   execSync(`docker ${action} ${project}-${service}-1`, { stdio: "ignore" });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const inbox = async () =>
-  (await (await fetch("http://localhost:8025/api/v1/messages")).json()).messages;
+  (await (await fetch("http://localhost:8025/api/v1/messages")).json())
+    .messages;
 
 const ana = await login("ana");
 docker("stop -t 1", "mailpit");

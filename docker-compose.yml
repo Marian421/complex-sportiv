@@ -51,6 +51,13 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
 
+  # Same image, other command: sends emails and does other background work.
+  worker:
+    <<: *api
+    command: node worker.js
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
   web:
     build: ./frontend
     ports: ["127.0.0.1:3000:8080"]

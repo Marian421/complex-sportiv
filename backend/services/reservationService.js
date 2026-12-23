@@ -1,13 +1,12 @@
 const { withTransaction } = require("../db");
 const AppError = require("../errors");
 const fields = require("../repositories/fields");
+const outbox = require("../repositories/outbox");
 const reservations = require("../repositories/reservations");
 const { invalidate } = require("./cache");
 const { once } = require("./idempotency");
 const { EXCLUSION_VIOLATION } = require("../utils/pgErrors");
 const { MAX_DAYS_AHEAD } = require("../utils/bookingRules");
-const formatPeriod = require("../utils/formatPeriod");
-const sendReservationConfirmation = require("../emails/sendReservationEmail");
 
 // The rules every booking must pass, whoever makes it.
 const createReservation = async (db, booking) => {
@@ -29,12 +28,11 @@ const createReservation = async (db, booking) => {
   }
 
   try {
-    const reservation = await reservations.create(db, {
+    return await reservations.create(db, {
       ...booking,
       startsAt,
       price: (field.price_per_hour * minutes) / 60,
     });
-    return { ...reservation, field };
   } catch (err) {
     if (err.code === EXCLUSION_VIOLATION) {
       throw new AppError(409, "Someone already booked part of that time");
@@ -43,28 +41,19 @@ const createReservation = async (db, booking) => {
   }
 };
 
-const sendEmailWithRetry = async (email, { field, starts_at, ends_at }) => {
-  const period = formatPeriod(starts_at, ends_at, field.timezone);
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      return await sendReservationConfirmation(email, field.name, period);
-    } catch (err) {
-      console.error(`Email attempt ${attempt} failed:`, err.message);
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-    }
-  }
-};
-
 exports.book = async (user, booking, idempotencyKey) => {
   const { response, reservation } = await withTransaction((db) =>
-    once(db, user.userId, idempotencyKey, booking, () =>
-      createReservation(db, { ...booking, userId: user.userId }),
-    ),
+    once(db, user.userId, idempotencyKey, booking, async () => {
+      const created = await createReservation(db, {
+        ...booking,
+        userId: user.userId,
+      });
+      // Same transaction: the booking and its email are saved together
+      await outbox.add(db, "booking-confirmed", { reservationId: created.id });
+      return created;
+    }),
   );
-  if (reservation) {
-    await invalidate(`field:${booking.fieldId}`);
-    sendEmailWithRetry(user.email, reservation); // see phase 5
-  }
+  if (reservation) await invalidate(`field:${booking.fieldId}`);
   return response;
 };
 

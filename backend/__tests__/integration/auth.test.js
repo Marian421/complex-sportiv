@@ -1,6 +1,7 @@
 const {
   app,
   closeAll,
+  runJobs,
   pool,
   outbox,
   request,
@@ -68,6 +69,7 @@ test("the profile is the logged-in user's", async () => {
 test("a reset link arrives by email and changes the password", async () => {
   await createUser("ana");
   await request(app).post("/auth/reset").send({ email: ana.email });
+  await runJobs();
   const code = outbox[0].text.match(/code=([0-9a-f]{64})/)[1];
 
   const verified = await request(app)
@@ -111,10 +113,12 @@ test("a reset for an unknown email looks the same and sends nothing", async () =
   const known = await request(app)
     .post("/auth/reset")
     .send({ email: ana.email });
+  await runJobs();
   outbox.length = 0;
   const unknown = await request(app)
     .post("/auth/reset")
     .send({ email: "x@example.com" });
+  await runJobs();
   expect([unknown.status, unknown.body]).toEqual([known.status, known.body]);
   expect(outbox).toEqual([]);
 });
@@ -122,6 +126,7 @@ test("a reset for an unknown email looks the same and sends nothing", async () =
 test("reset codes are not readable in the database", async () => {
   await createUser("ana");
   await request(app).post("/auth/reset").send({ email: ana.email });
+  await runJobs();
   const { rows } = await pool.query("SELECT code FROM reset_password");
   expect(outbox[0].text).not.toContain(rows[0].code);
 });

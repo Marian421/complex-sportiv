@@ -1,6 +1,7 @@
 const {
   app,
   closeAll,
+  runJobs,
   pool,
   outbox,
   request,
@@ -35,6 +36,7 @@ test("a booking lands in my history with its total price, and by email", async (
     starts_at: await at(2, "18:00"),
     ends_at: await at(2, "19:30"),
   });
+  await runJobs();
   expect(outbox[0].to).toBe(ana.email);
   expect(outbox[0].text).toContain("18:00-19:30"); // local time, not UTC
 });

@@ -3,12 +3,14 @@ const bcrypt = require("bcrypt");
 const request = require("supertest");
 const app = require("../../app");
 const pool = require("../../db");
+const outboxTable = require("../../repositories/outbox");
+const jobs = require("../../services/jobs");
 const { redis } = require("../../redis");
 const { outbox } = require("../../emails/sendEmail");
 
 const resetData = async () => {
   await pool.query(
-    "TRUNCATE users, fields, reservations, reset_password RESTART IDENTITY CASCADE",
+    "TRUNCATE users, fields, reservations, reset_password, outbox RESTART IDENTITY CASCADE",
   );
   if (redis.status !== "ready") await once(redis, "ready");
   await redis.flushdb();
@@ -79,6 +81,11 @@ const booking = async (field, time = "18:00", minutes = 90, days = 2) => ({
   minutes,
 });
 
+// What the worker would do, without the queue in between.
+const runJobs = async () => {
+  for (const { id } of await outboxTable.allWaiting()) await jobs.perform(id);
+};
+
 const closeAll = async () => {
   redis.disconnect();
   await pool.end();
@@ -87,6 +94,7 @@ const closeAll = async () => {
 module.exports = {
   redis,
   closeAll,
+  runJobs,
   app,
   pool,
   outbox,

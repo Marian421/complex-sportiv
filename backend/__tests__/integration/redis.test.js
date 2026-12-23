@@ -2,6 +2,7 @@ const { once } = require("events");
 const {
   app,
   closeAll,
+  runJobs,
   pool,
   redis,
   request,
@@ -80,6 +81,7 @@ describe("logins", () => {
     const ana = await loginAs("ana");
     await ana.get("/auth/me");
     await request(app).post("/auth/reset").send({ email: ana.email });
+    await runJobs();
     const code = outbox[0].text.match(/code=([0-9a-f]{64})/)[1];
     await request(app)
       .post("/auth/reset-password")
