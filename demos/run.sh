@@ -20,6 +20,6 @@ trap cleanup EXIT
 # older tags have a fixed image name: keep the demo from replacing yours
 sed -i "s/image: complex-sportiv-api/image: cs-demo-api/" "$copy/docker-compose.yml"
 echo "Building phase-$phase-$moment ..."
-compose up -d --build --wait-timeout 90 >"$copy/up.log" 2>&1 || { cat "$copy/up.log"; exit 1; }
+HOLD_SECONDS=8 compose up -d --build --wait-timeout 90 >"$copy/up.log" 2>&1 || { cat "$copy/up.log"; exit 1; }
 until curl -sf localhost:3000/api/healthz >/dev/null; do sleep 1; done
 DEMO_PROJECT=cs-demo node "$copy"/demos/"$phase"-*.mjs
