@@ -88,24 +88,39 @@ export const fetchFields = async () => {
   return fetchData("/fields");
 };
 
-export const timeSlots = async (fieldId, date) => {
-  const dateToUse = date || new Date().toISOString().split("T")[0];
-  return fetchData(
-    `/fields/${fieldId}/availability/?date=${encodeURIComponent(dateToUse)}`,
-  );
+export const getAvailability = async (fieldId, date, minutes) => {
+  const queryParams = new URLSearchParams({ date, minutes }).toString();
+
+  return fetchData(`/fields/${fieldId}/availability?${queryParams}`);
 };
 
-export const bookField = async (fieldId, slotId, date, bookingKey) => {
+export const getOpeningHours = async (fieldId) => {
+  return fetchData(`/fields/${fieldId}/hours`);
+};
+
+export const saveOpeningHours = async (fieldId, hours) => {
   const options = {
-    method: "POST",
-    headers: { "Idempotency-Key": bookingKey },
+    method: "PUT",
     credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ hours }),
   };
 
-  return fetchData(
-    `/fields/book/${fieldId}/${slotId}/?date=${encodeURIComponent(date)}`,
-    options,
-  );
+  return fetchData(`/admin/fields/${fieldId}/hours`, options);
+};
+
+export const bookField = async (fieldId, startsAt, minutes, bookingKey) => {
+  const options = {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key": bookingKey,
+    },
+    body: JSON.stringify({ fieldId, startsAt, minutes }),
+  };
+
+  return fetchData("/reservations", options);
 };
 
 export const postField = async (data) => {
@@ -115,7 +130,7 @@ export const postField = async (data) => {
     body: data,
   };
 
-  return fetchData("/admin/add-field", options);
+  return fetchData("/admin/fields", options);
 };
 
 export const deleteUser = async () => {
@@ -133,7 +148,7 @@ export const getReservations = async () => {
     credentials: "include",
   };
 
-  return fetchData("/fields/reservations-history", options);
+  return fetchData("/reservations", options);
 };
 
 export const cancelReservation = async (reservationId) => {
@@ -142,7 +157,7 @@ export const cancelReservation = async (reservationId) => {
     credentials: "include",
   };
 
-  return fetchData(`/fields/cancel-reservation/${reservationId}`, options);
+  return fetchData(`/reservations/${reservationId}`, options);
 };
 
 export const makeReservation = async (formData) => {
@@ -153,18 +168,16 @@ export const makeReservation = async (formData) => {
     body: JSON.stringify(formData),
   };
 
-  return fetchData("/admin/make-reservation", options);
+  return fetchData("/admin/reservations", options);
 };
 
-export const deleteField = async (field_id) => {
+export const deleteField = async (fieldId) => {
   const options = {
     method: "DELETE",
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ field_id }),
   };
 
-  return fetchData("/admin/delete-field", options);
+  return fetchData(`/admin/fields/${fieldId}`, options);
 };
 
 export const seeReservations = async (data) => {
@@ -175,5 +188,5 @@ export const seeReservations = async (data) => {
     credentials: "include",
   };
 
-  return fetchData(`/admin/see-reservations?${queryParams}`, options);
+  return fetchData(`/admin/reservations?${queryParams}`, options);
 };

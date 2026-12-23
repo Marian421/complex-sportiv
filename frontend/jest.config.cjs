@@ -1,5 +1,4 @@
-// formatDate shows local dates, so the expected values only hold in the club's timezone
-// (CI runners use UTC)
-process.env.TZ = "Europe/Bucharest";
+// UTC on purpose: a test that only passes in the field's timezone would hide a bug
+process.env.TZ = "UTC";
 
 module.exports = {};

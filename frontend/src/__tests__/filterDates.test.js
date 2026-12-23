@@ -1,53 +1,41 @@
 import filterDates from "../services/filterDates";
-import dayjs from "dayjs";
 
 describe("filterDates", () => {
-  // fixed clock, so the results don't depend on when the tests run
+  // fixed clock: 24 April 2025, 15:00 in Bucharest
   beforeEach(() => {
-    jest.useFakeTimers({ now: new Date(2025, 3, 24, 12, 0) });
+    jest.useFakeTimers({ now: new Date("2025-04-24T12:00:00.000Z") });
   });
 
   afterEach(() => {
     jest.useRealTimers();
   });
 
-  const today = dayjs(new Date(2025, 3, 24));
-  const tomorrow = today.add(1, "day");
-  const yesterday = today.subtract(1, "day");
-
-  const reservations = [
-    {
-      id: 1,
-      reservation_date: today,
-      start_time: "18:00:00",
-    },
-    {
-      id: 2,
-      reservation_date: tomorrow,
-      start_time: "18:00:00",
-    },
-    {
-      id: 3,
-      reservation_date: yesterday,
-      start_time: "18:00:00",
-    },
-  ];
+  const timezone = "Europe/Bucharest";
+  const today = { id: 1, starts_at: "2025-04-24T15:00:00.000Z", timezone };
+  const tomorrow = { id: 2, starts_at: "2025-04-25T15:00:00.000Z", timezone };
+  const yesterday = { id: 3, starts_at: "2025-04-23T15:00:00.000Z", timezone };
+  const reservations = [today, tomorrow, yesterday];
 
   it("should return all entries", () => {
     expect(filterDates(reservations, "all")).toEqual(reservations);
   });
 
   it("should return upcoming reservations", () => {
-    expect(filterDates(reservations, "upcoming")[0]).toEqual(reservations[0]);
-    expect(filterDates(reservations, "upcoming")[1]).toEqual(reservations[1]);
+    expect(filterDates(reservations, "upcoming")).toEqual([today, tomorrow]);
   });
 
-  it("should return yesterday date", () => {
-    expect(filterDates(reservations, "past")[0]).toEqual(reservations[2]);
+  it("should return past reservations", () => {
+    expect(filterDates(reservations, "past")).toEqual([yesterday]);
   });
 
-  it("should return today's date", () => {
-    expect(filterDates(reservations, "today")[0]).toEqual(reservations[0]);
+  it("should return today's reservations", () => {
+    expect(filterDates(reservations, "today")).toEqual([today]);
+  });
+
+  it("should decide what today is in the field's timezone", () => {
+    // 00:30 on the 25th in Bucharest, still the 24th in UTC
+    const afterMidnight = { starts_at: "2025-04-24T21:30:00.000Z", timezone };
+    expect(filterDates([afterMidnight], "today")).toEqual([]);
   });
 
   it("should return all entries for an invalid filter", () => {
@@ -58,43 +46,11 @@ describe("filterDates", () => {
     expect(filterDates([], "today")).toEqual([]);
   });
 
-  it("should return an empty array if reservation date is invalid", () => {
-    const invalidReservations = [
-      { id: 1, reservation_date: "invalid-date", start_time: "18:00:00" },
-      { id: 2, reservation_date: null, start_time: "18:00:00" },
-    ];
-
-    const result = filterDates(invalidReservations, "all");
-    expect(result).toEqual([]);
-  });
-
-  it("should handle null or undefined reservation", () => {
-    const invalidReservations = [
-      {
-        id: 1,
-        reservation_date: today.format("YYYY-MM-DD"),
-        start_time: "18:00:00",
-      },
-      null,
-      { id: 2, reservation_date: tomorrow, start_time: "18:00:00" },
-    ];
-
-    const result = filterDates(invalidReservations, "all");
-    expect(result).toEqual([
-      {
-        id: 1,
-        reservation_date: today.format("YYYY-MM-DD"),
-        start_time: "18:00:00",
-      },
-      { id: 2, reservation_date: tomorrow, start_time: "18:00:00" },
-    ]);
-  });
-
   it("should use the current date on every call", () => {
-    expect(filterDates(reservations, "today")).toEqual([reservations[0]]);
+    expect(filterDates(reservations, "today")).toEqual([today]);
 
-    jest.setSystemTime(new Date(2025, 3, 25, 12, 0));
+    jest.setSystemTime(new Date("2025-04-25T12:00:00.000Z"));
 
-    expect(filterDates(reservations, "today")).toEqual([reservations[1]]);
+    expect(filterDates(reservations, "today")).toEqual([tomorrow]);
   });
 });

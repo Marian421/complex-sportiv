@@ -1,12 +1,16 @@
-const SlotSelector = ({ slots, value, onChange }) => (
-  <select value={value} onChange={(e) => onChange(e.target.value)}>
-    {slots
-      .filter((slot) => !slot.isbooked)
-      .map((slot) => (
-        <option key={slot.slot_id} value={slot.slot_id}>
-          {slot.slot_name}
-        </option>
-      ))}
+import { formatPeriod } from "../../../services/fieldTime";
+
+const SlotSelector = ({ slots, timezone, value, onChange }) => (
+  <select
+    aria-label="Time"
+    value={value}
+    onChange={(e) => onChange(e.target.value)}
+  >
+    {slots.map((slot) => (
+      <option key={slot.starts_at} value={slot.starts_at}>
+        {formatPeriod(slot, timezone)}
+      </option>
+    ))}
   </select>
 );
 

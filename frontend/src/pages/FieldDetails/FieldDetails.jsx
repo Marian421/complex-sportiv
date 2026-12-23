@@ -3,7 +3,11 @@ import { useEffect, useState } from "react";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
 import { RiCalendarLine } from "react-icons/ri";
-import { bookField, fetchFields, timeSlots } from "../../services/api";
+import { bookField, fetchFields } from "../../services/api";
+import { formatPeriod, todayAtField } from "../../services/fieldTime";
+import { DEFAULT_DURATION, MAX_DAYS_AHEAD } from "../../services/bookingRules";
+import useAvailability from "../../hooks/useAvailability";
+import DurationPicker from "../../components/DurationPicker";
 import TimeSlotCard from "../../components/TimeSlotCard";
 import Modal from "react-modal";
 import { useAuth } from "../../contexts/AuthContext";
@@ -18,8 +22,8 @@ const FieldDetails = () => {
   const location = useLocation();
   const [field, setField] = useState(location.state?.field);
   const [fieldMissing, setFieldMissing] = useState(false);
-  const [timeSlotsAvailability, setTimeSlotsAvailability] = useState([]);
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [chosenDate, setChosenDate] = useState(null);
+  const [minutes, setMinutes] = useState(DEFAULT_DURATION);
   const [showCalendar, setShowCalendar] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
@@ -28,6 +32,17 @@ const FieldDetails = () => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [bookingError, setBookingError] = useState("");
+
+  // Dates are plain "YYYY-MM-DD" days. Until one is picked, it's today where the field is.
+  const today = field ? todayAtField(field.timezone) : "";
+  const selectedDate = chosenDate ?? today;
+  const longDate = dayjs(selectedDate).format("dddd, MMMM D, YYYY");
+
+  const {
+    slots,
+    error: slotsError,
+    reload,
+  } = useAvailability(fieldId, selectedDate, minutes);
 
   const openModal = (slot) => {
     if (!user) {
@@ -47,7 +62,7 @@ const FieldDetails = () => {
   };
 
   const handleDateChange = (date) => {
-    setSelectedDate(date);
+    setChosenDate(dayjs(date).format("YYYY-MM-DD"));
     setShowCalendar(false);
   };
 
@@ -55,36 +70,19 @@ const FieldDetails = () => {
     setShowCalendar((prevState) => !prevState);
   };
 
-  const fetchTimeSlots = async (fieldId, date) => {
-    const dateToUse = dayjs(date).format("YYYY-MM-DD");
-    try {
-      const response = await timeSlots(fieldId, dateToUse);
-      const data = await response.json();
-      setTimeSlotsAvailability(data);
-    } catch (error) {
-      console.error(error.message);
-    }
-  };
-
   const handleBooking = async () => {
-    const dateToUse = dayjs(selectedDate).format("YYYY-MM-DD");
     setBookingError("");
     setLoading(true);
     try {
-      await bookField(fieldId, selectedSlot.slot_id, dateToUse, bookingKey);
+      await bookField(fieldId, selectedSlot.starts_at, minutes, bookingKey);
       closeModal();
     } catch (error) {
       setBookingError(error.message);
     }
     // refresh after a failure too: the usual reason is that someone else took the slot
-    await fetchTimeSlots(fieldId, selectedDate);
+    await reload();
     setLoading(false);
   };
-
-  useEffect(() => {
-    const formattedDate = dayjs(selectedDate).format("YYYY-MM-DD");
-    fetchTimeSlots(fieldId, formattedDate);
-  }, [fieldId, selectedDate]);
 
   // the field comes from the list page; on a direct link there is no state, so look it up
   useEffect(() => {
@@ -117,13 +115,12 @@ const FieldDetails = () => {
       <p>{field.description}</p>
       <p>Location: {field.location}</p>
       <p>Price: {field.price_per_hour} lei/ora</p>
-      <img src={field.image_path} alt={field.name} width="400" />
+      {field.image_path && (
+        <img src={field.image_path} alt={field.name} width="400" />
+      )}
 
       <div className={styles.flexRow}>
-        <h3>
-          Available Time Slots for{" "}
-          {dayjs(selectedDate).format("dddd, MMMM D, YYYY")}:
-        </h3>
+        <h3>Available Time Slots for {longDate}:</h3>
         <button className={styles.calendarButton} onClick={toggleCalendar}>
           <RiCalendarLine />
         </button>
@@ -133,27 +130,33 @@ const FieldDetails = () => {
         <div className={styles.calendarWrapper}>
           <Calendar
             onChange={handleDateChange}
-            value={selectedDate}
+            value={dayjs(selectedDate).toDate()}
             maxDetail="month"
-            minDate={new Date()}
-            maxDate={dayjs().add(7, "day").toDate()}
+            minDate={dayjs(today).toDate()}
+            maxDate={dayjs(today).add(MAX_DAYS_AHEAD, "day").toDate()}
           />
         </div>
       )}
 
+      <label>
+        Duration: <DurationPicker minutes={minutes} onChange={setMinutes} />
+      </label>
+
+      <ErrorMessage message={slotsError} />
+
       <div className={styles.timeslotsContainer}>
-        {timeSlotsAvailability && timeSlotsAvailability.length > 0 ? (
-          timeSlotsAvailability.map((slot) => (
-            <TimeSlotCard
-              key={slot.slot_id}
-              timeSlotDetails={slot}
-              onBook={openModal}
-              selectedDate={selectedDate}
-            />
-          ))
-        ) : (
-          <div>No available slots for this date</div>
+        {!slots && <div>Loading...</div>}
+        {slots?.length === 0 && !slotsError && (
+          <div>The field is closed on this day</div>
         )}
+        {slots?.map((slot) => (
+          <TimeSlotCard
+            key={slot.starts_at}
+            slot={slot}
+            timezone={field.timezone}
+            onBook={openModal}
+          />
+        ))}
       </div>
 
       <Modal
@@ -183,10 +186,16 @@ const FieldDetails = () => {
       >
         <h2>Confirm Booking</h2>
         {selectedSlot && (
-          <p>
-            Book <strong>{selectedSlot.slot_name}</strong> on{" "}
-            {selectedDate.toDateString()}?
-          </p>
+          <>
+            <p>
+              Book <strong>{formatPeriod(selectedSlot, field.timezone)}</strong>{" "}
+              on {longDate}?
+            </p>
+            <p>
+              Total price: {((field.price_per_hour * minutes) / 60).toFixed(2)}{" "}
+              lei
+            </p>
+          </>
         )}
         <ErrorMessage message={bookingError} />
         <button

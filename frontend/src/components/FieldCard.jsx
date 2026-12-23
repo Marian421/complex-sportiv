@@ -14,7 +14,9 @@ const FieldCard = ({ field }) => {
       <p>{field.description}</p>
       <p>Location: {field.location}</p>
       <p>Price: {field.price_per_hour} lei/ora</p>
-      <img src={field.image_path} alt={field.name} width="300" />
+      {field.image_path && (
+        <img src={field.image_path} alt={field.name} width="300" />
+      )}
       <button onClick={handleViewDetails}>View Details</button>
     </div>
   );

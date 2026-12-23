@@ -1,32 +1,16 @@
 import dayjs from "dayjs";
+import { MAX_DAYS_AHEAD } from "../../../services/bookingRules";
 
-const getNext7Days = () => {
-  const dates = [];
-
-  for (let i = 0; i <= 7; i++) {
-    const date = dayjs().add(i, "days");
-
-    dates.push({
-      label: date.format("ddd, MMM D"),
-      value: date.format("YYYY-MM-DD"),
-    });
-  }
-
-  return dates;
-};
-
-const DatePicker = ({ selectedDate, onChange }) => (
-  <select
+const DatePicker = ({ selectedDate, today, onChange }) => (
+  <input
+    type="date"
     name="date"
+    aria-label="Date"
     value={selectedDate}
+    min={today}
+    max={today && dayjs(today).add(MAX_DAYS_AHEAD, "day").format("YYYY-MM-DD")}
     onChange={(e) => onChange(e.target.value)}
-  >
-    {getNext7Days().map((day) => (
-      <option key={day.value} value={day.value}>
-        {day.label}
-      </option>
-    ))}
-  </select>
+  />
 );
 
 export default DatePicker;

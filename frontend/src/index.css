@@ -134,6 +134,12 @@ select:hover {
   cursor: pointer;
 }
 
+.success-message {
+  color: var(--color-primary);
+  font-size: 0.875rem;
+  margin-top: 0;
+}
+
 .error-message {
   color: var(--color-error);
   font-size: 0.875rem;

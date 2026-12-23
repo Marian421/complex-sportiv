@@ -8,68 +8,66 @@ import ErrorMessage from "../../../components/ErrorMessage";
 import styles from "./styles/SeeReservations.module.css";
 
 const SeeReservations = () => {
-  const [slots, setSlots] = useState([]);
+  const [reservations, setReservations] = useState([]);
   const [errorMessage, setErrorMessage] = useState("");
 
   const {
-    selectedDate,
-    setSelectedDate,
-    fields,
     fieldId,
     setFieldId,
+    field,
+    fields,
+    today,
+    selectedDate,
+    setSelectedDate,
     loadError,
   } = useFieldAndDateManager();
 
   useEffect(() => {
-    if (fieldId === "" || selectedDate === "") {
-      return;
-    }
+    if (!fieldId || !selectedDate) return;
 
-    const fetchContact = async () => {
+    let outdated = false; // set when another day or field is chosen meanwhile
+
+    const fetchReservations = async () => {
       setErrorMessage("");
+      setReservations([]);
       try {
-        const response = await seeReservations({
-          fieldId,
-          date: selectedDate,
-        });
-
+        const response = await seeReservations({ fieldId, date: selectedDate });
         const data = await response.json();
-        setSlots(data);
+        if (!outdated) setReservations(data);
       } catch (error) {
-        setSlots([]); // don't leave another day's reservations on screen
-        setErrorMessage(error.message);
+        if (!outdated) setErrorMessage(error.message);
       }
     };
 
-    fetchContact();
+    fetchReservations();
+
+    return () => {
+      outdated = true;
+    };
   }, [selectedDate, fieldId]);
 
   const error = errorMessage || loadError;
 
-  const hasReservations = (list) => {
-    const thereAreReservations = list.some((object) => object.isbooked);
-    return thereAreReservations;
-  };
-
-  const renderReservations = (slots) => {
-    return slots.map(
-      (slot) =>
-        slot.isbooked && (
-          <ReservationCard key={slot.slot_id} reservationDetails={slot} />
-        ),
-    );
-  };
-
   return (
     <div className={styles.container}>
       <div className={styles.controls}>
-        <DatePicker selectedDate={selectedDate} onChange={setSelectedDate} />
+        <DatePicker
+          selectedDate={selectedDate}
+          today={today}
+          onChange={setSelectedDate}
+        />
         <FieldSelector fields={fields} value={fieldId} onChange={setFieldId} />
       </div>
       <ErrorMessage message={error} />
       <div className={styles.reservationsContainer}>
-        {hasReservations(slots) && renderReservations(slots)}
-        {!hasReservations(slots) && !error && "No reservations"}
+        {reservations.map((reservation) => (
+          <ReservationCard
+            key={reservation.id}
+            reservation={reservation}
+            timezone={field?.timezone}
+          />
+        ))}
+        {reservations.length === 0 && !error && "No reservations"}
       </div>
     </div>
   );

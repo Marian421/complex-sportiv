@@ -1,44 +1,35 @@
+import { formatPeriod } from "../../../services/fieldTime";
 import styles from "./styles/ReservationCard.module.css";
 
-const ReservationCard = ({ reservationDetails }) => {
-  return (
-    <div className="reservationCardAdmin">
-      {reservationDetails.isbooked ? (
-        renderUserDetails(reservationDetails)
-      ) : (
-        <span>Is not booked</span>
-      )}
-    </div>
-  );
-};
-
-const renderUserDetails = (reservationDetails) => {
-  const isGuest = reservationDetails?.guest_name;
+const ReservationCard = ({ reservation, timezone }) => {
+  const isGuest = reservation.guest_name;
 
   return (
-    <>
+    <div className={styles.userCard}>
+      <h2 className={styles.time}>{formatPeriod(reservation, timezone)}</h2>
       {isGuest ? (
-        <div className={styles.userCard}>
-          <h2 className={styles.time}>{reservationDetails.slot_name}</h2>
+        <>
           <p>
-            Name: <span>{reservationDetails.guest_name} (guest)</span>{" "}
+            Name: <span>{reservation.guest_name} (guest)</span>
           </p>
           <p>
-            Phone number: <span>{reservationDetails.guest_phone}</span>
+            Phone number: <span>{reservation.guest_phone}</span>
           </p>
-        </div>
+        </>
       ) : (
-        <div className={styles.userCard}>
-          <h2 className={styles.time}>{reservationDetails.slot_name}</h2>
+        <>
           <p>
-            Name: <span>{reservationDetails.user_name} (user)</span>
+            Name: <span>{reservation.user_name} (user)</span>
           </p>
           <p>
-            E-mail: <span>{reservationDetails.user_email}</span>
+            E-mail: <span>{reservation.user_email}</span>
           </p>
-        </div>
+        </>
       )}
-    </>
+      <p>
+        Price: <span>{reservation.price} lei</span>
+      </p>
+    </div>
   );
 };
 

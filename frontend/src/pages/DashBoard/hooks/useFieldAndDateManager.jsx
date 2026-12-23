@@ -1,18 +1,20 @@
 import { useState, useEffect, useCallback } from "react";
-import { fetchFields, timeSlots } from "../../../services/api";
-import dayjs from "dayjs";
+import { fetchFields } from "../../../services/api";
+import { todayAtField } from "../../../services/fieldTime";
 
 const useFieldAndDateManager = () => {
   const [fieldId, setFieldId] = useState("");
-  const [selectedDate, setSelectedDate] = useState(
-    dayjs().format("YYYY-MM-DD"),
-  );
-  const [selectedSlot, setSelectedSlot] = useState("");
-  const [slots, setSlots] = useState([]);
+  const [chosenDate, setSelectedDate] = useState(null);
   const [fields, setFields] = useState([]);
   const [loadError, setLoadError] = useState("");
 
+  const field = fields.find((item) => String(item.id) === String(fieldId));
+  // until a date is picked, it's today where the field is
+  const today = field ? todayAtField(field.timezone) : "";
+  const selectedDate = chosenDate ?? today;
+
   const loadFields = useCallback(async () => {
+    setLoadError("");
     try {
       const response = await fetchFields();
       const data = await response.json();
@@ -27,35 +29,14 @@ const useFieldAndDateManager = () => {
     loadFields();
   }, [loadFields]);
 
-  const fetchTimeSlots = useCallback(async () => {
-    if (!fieldId || !selectedDate) return;
-
-    setLoadError("");
-    try {
-      const response = await timeSlots(fieldId, selectedDate);
-      const data = await response.json();
-      setSlots(data);
-      const availableSlot = data.find((slot) => !slot.isbooked);
-      setSelectedSlot(availableSlot?.slot_id || "");
-    } catch (error) {
-      setLoadError(error.message);
-    }
-  }, [fieldId, selectedDate]);
-
-  useEffect(() => {
-    fetchTimeSlots();
-  }, [fetchTimeSlots]);
-
   return {
     fieldId,
     setFieldId,
+    field,
+    fields,
+    today,
     selectedDate,
     setSelectedDate,
-    selectedSlot,
-    setSelectedSlot,
-    fields,
-    slots,
-    fetchTimeSlots,
     loadFields,
     loadError,
   };

@@ -1,16 +1,12 @@
-import getTotalPrice from "../services/getTotalPrice";
-import formatDate from "../services/formatDate";
+import { formatDate, formatPeriod } from "../services/fieldTime";
 import isUpcomingReservation from "../services/isUpcomingReservation";
 import styles from "./styles/ReservationCard.module.css";
 
 const ReservationCard = ({ reservation, onCancel }) => {
-  const totalPrice = getTotalPrice(reservation.price_per_hour);
-  const createdDate = formatDate(reservation.created_at);
-  const reservationDate = formatDate(reservation.reservation_date);
-  const showCancelButton = isUpcomingReservation(
-    reservation.reservation_date,
-    reservation.slot_name,
-  );
+  const { timezone } = reservation;
+  const createdDate = formatDate(reservation.created_at, timezone);
+  const reservationDate = formatDate(reservation.starts_at, timezone);
+  const showCancelButton = isUpcomingReservation(reservation.starts_at);
 
   return (
     <div className={styles.container}>
@@ -21,13 +17,10 @@ const ReservationCard = ({ reservation, onCancel }) => {
         Date: <span>{reservationDate}</span>
       </div>
       <div className={styles.details}>
-        Time interval: <span>{reservation.slot_name}</span>
+        Time interval: <span>{formatPeriod(reservation, timezone)}</span>
       </div>
       <div className={styles.details}>
-        Price per hour: <span>{reservation.price_per_hour}</span>
-      </div>
-      <div className={styles.details}>
-        Total price: <span>{totalPrice}</span>
+        Total price: <span>{reservation.price} lei</span>
       </div>
       <div className={styles.details}>
         Reservation made on: <span>{createdDate}</span>

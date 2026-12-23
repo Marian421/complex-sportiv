@@ -2,16 +2,16 @@ const GuestInfo = ({ formData, onChange }) => (
   <>
     <input
       type="text"
-      name="guest_name"
+      name="guestName"
       placeholder="Guest name"
-      value={formData.guest_name}
+      value={formData.guestName}
       onChange={onChange}
     />
     <input
       type="tel"
-      name="guest_phone"
+      name="guestPhone"
       placeholder="Guest phone number"
-      value={formData.guest_phone}
+      value={formData.guestPhone}
       onChange={onChange}
     />
   </>

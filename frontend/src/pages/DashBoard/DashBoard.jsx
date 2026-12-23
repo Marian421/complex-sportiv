@@ -3,6 +3,7 @@ import AddField from "./Views/AddField";
 import MakeReservation from "./Views/MakeReservation";
 import SeeReservations from "./Views/SeeReservations";
 import RemoveField from "./Views/RemoveField";
+import OpeningHours from "./Views/OpeningHours";
 import styles from "./DashBoard.module.css";
 
 const DASHBOARD_VIEWS = {
@@ -10,6 +11,7 @@ const DASHBOARD_VIEWS = {
   MAKE_RESERVATION: "MakeReservation",
   SEE_RESERVATIONS: "SeeReservations",
   REMOVE_FIELD: "removeField",
+  OPENING_HOURS: "openingHours",
 };
 
 const DashBoard = () => {
@@ -27,6 +29,8 @@ const DashBoard = () => {
         return <SeeReservations />;
       case DASHBOARD_VIEWS.REMOVE_FIELD:
         return <RemoveField />;
+      case DASHBOARD_VIEWS.OPENING_HOURS:
+        return <OpeningHours />;
       default:
         return <div>stats</div>;
     }
@@ -51,6 +55,12 @@ const DashBoard = () => {
           onClick={() => setSelectedOption(DASHBOARD_VIEWS.REMOVE_FIELD)}
         >
           Remove field
+        </button>
+        <button
+          className={setButtonClassNames(DASHBOARD_VIEWS.OPENING_HOURS)}
+          onClick={() => setSelectedOption(DASHBOARD_VIEWS.OPENING_HOURS)}
+        >
+          Opening hours
         </button>
         <button
           className={setButtonClassNames(DASHBOARD_VIEWS.MAKE_RESERVATION)}
