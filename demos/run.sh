@@ -22,4 +22,4 @@ sed -i "s/image: complex-sportiv-api/image: cs-demo-api/" "$copy/docker-compose.
 echo "Building phase-$phase-$moment ..."
 compose up -d --build --wait-timeout 90 >"$copy/up.log" 2>&1 || { cat "$copy/up.log"; exit 1; }
 until curl -sf localhost:3000/api/healthz >/dev/null; do sleep 1; done
-node "$copy"/demos/"$phase"-*.mjs
+DEMO_PROJECT=cs-demo node "$copy"/demos/"$phase"-*.mjs
