@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Replay a phase's demo on the code from before or after its fix:
+#   demos/run.sh 1 before
+#   demos/run.sh 1 after
+# Uses a separate copy of the code and a throwaway database, so your own
+# checkout and data are untouched. It stops the main stack to free the ports.
+set -euo pipefail
+phase=$1 moment=$2
+root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+copy=$(mktemp -d)
+compose() { docker compose -p cs-demo -f "$copy/docker-compose.yml" "$@"; }
+cleanup() {
+  compose down -v >/dev/null 2>&1 || true
+  git -C "$root" worktree remove --force "$copy"
+}
+
+docker compose -f "$root/docker-compose.yml" stop >/dev/null 2>&1
+git -C "$root" worktree add --detach --force "$copy" "phase-$phase-$moment" >/dev/null 2>&1
+trap cleanup EXIT
+echo "Building phase-$phase-$moment ..."
+compose up -d --build --wait-timeout 90 >/dev/null 2>&1
+until curl -sf localhost:3000/api/healthz >/dev/null; do sleep 1; done
+node "$copy"/demos/"$phase"-*.mjs
