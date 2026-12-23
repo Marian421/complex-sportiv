@@ -1,4 +1,4 @@
-const BASE_URL = import.meta.env.VITE_API_URL;
+const BASE_URL = import.meta.env.VITE_API_URL || "/api";
 
 const fetchData = async (url, options = {}) => {
   try {
@@ -51,7 +51,6 @@ export const forgotPassword = async (email) => {
 export const verifyResetCode = async (code) => {
   const options = {
     method: "POST",
-    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code }),
   };
@@ -59,12 +58,11 @@ export const verifyResetCode = async (code) => {
   return fetchData("/auth/verify-reset-code", options);
 };
 
-export const resetPassword = async (newPassword) => {
+export const resetPassword = async (code, newPassword) => {
   const options = {
     method: "POST",
-    credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ newPassword }),
+    body: JSON.stringify({ code, newPassword }),
   };
 
   return fetchData("/auth/reset-password", options);

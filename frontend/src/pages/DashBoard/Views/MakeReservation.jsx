@@ -4,6 +4,7 @@ import GuestInfo from "../Components/GuestInfo";
 import DatePicker from "../Components/DatePicker";
 import FieldSelector from "../Components/FieldSelector";
 import SlotSelector from "../Components/SlotSelector";
+import ErrorMessage from "../../../components/ErrorMessage";
 import useFieldAndDateManager from "../hooks/useFieldAndDateManager";
 
 const MakeReservation = () => {
@@ -17,12 +18,14 @@ const MakeReservation = () => {
     fields,
     slots,
     fetchTimeSlots,
+    loadError,
   } = useFieldAndDateManager();
 
   const [formData, setFormData] = useState({
     guest_name: "",
     guest_phone: "",
   });
+  const [errorMessage, setErrorMessage] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -34,15 +37,14 @@ const MakeReservation = () => {
       date: selectedDate,
     };
 
+    setErrorMessage("");
     try {
       await makeReservation(payload);
-      await fetchTimeSlots();
     } catch (error) {
-      console.error(
-        "Error while trying to make the reservation",
-        error.message,
-      );
+      setErrorMessage(error.message);
     }
+    // after a failure too: the slot may have just been taken
+    await fetchTimeSlots();
   };
 
   const handleChange = (e) => {
@@ -59,6 +61,7 @@ const MakeReservation = () => {
         value={selectedSlot}
         onChange={setSelectedSlot}
       />
+      <ErrorMessage message={errorMessage || loadError} />
       <button type="submit">Rezerva</button>
     </form>
   );

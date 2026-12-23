@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { postField } from "../../../services/api";
 import { useAuth } from "../../../contexts/AuthContext";
+import ErrorMessage from "../../../components/ErrorMessage";
 
 const AddField = () => {
   const { user } = useAuth();
@@ -12,6 +13,7 @@ const AddField = () => {
     price_per_hour: "",
     image: null,
   });
+  const [errorMessage, setErrorMessage] = useState("");
 
   const handleChange = (e) => {
     const { name, value, files } = e.target;
@@ -26,13 +28,14 @@ const AddField = () => {
     e.preventDefault();
     const data = new FormData();
     Object.keys(formData).forEach((key) => {
-      data.append(key, formData[key]);
+      if (formData[key] !== null) data.append(key, formData[key]);
     });
 
+    setErrorMessage("");
     try {
       await postField(data);
     } catch (error) {
-      console.error(error.message);
+      setErrorMessage(error.message);
     }
   };
 
@@ -53,6 +56,7 @@ const AddField = () => {
         onChange={handleChange}
       />
       <input name="image" type="file" onChange={handleChange} />
+      <ErrorMessage message={errorMessage} />
       <button type="submit">Add Field</button>
     </form>
   );

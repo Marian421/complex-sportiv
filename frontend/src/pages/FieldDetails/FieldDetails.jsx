@@ -10,6 +10,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import dayjs from "dayjs";
 import styles from "./FieldDetails.module.css";
 import Navbar from "../../components/Navbar";
+import ErrorMessage from "../../components/ErrorMessage";
 
 const FieldDetails = () => {
   const { fieldId } = useParams();
@@ -52,7 +53,7 @@ const FieldDetails = () => {
   };
 
   const fetchTimeSlots = async (fieldId, date) => {
-    const dateToUse = dayjs(date).format("YYYY/MM/DD");
+    const dateToUse = dayjs(date).format("YYYY-MM-DD");
     try {
       const response = await timeSlots(fieldId, dateToUse);
       const data = await response.json();
@@ -63,7 +64,7 @@ const FieldDetails = () => {
   };
 
   const handleBooking = async () => {
-    const dateToUse = dayjs(selectedDate).format("YYYY/MM/DD");
+    const dateToUse = dayjs(selectedDate).format("YYYY-MM-DD");
     setBookingError("");
     setLoading(true);
     try {
@@ -184,7 +185,7 @@ const FieldDetails = () => {
             {selectedDate.toDateString()}?
           </p>
         )}
-        {bookingError && <p className="error-message">{bookingError}</p>}
+        <ErrorMessage message={bookingError} />
         <button
           className={styles.modalButtons}
           onClick={handleBooking}

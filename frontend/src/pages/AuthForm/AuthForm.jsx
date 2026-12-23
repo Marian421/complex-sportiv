@@ -3,6 +3,7 @@ import { useState, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { registerUser } from "../../services/api";
+import ErrorMessage from "../../components/ErrorMessage";
 
 const AuthForm = ({ formType }) => {
   const isRegister = formType === "register";
@@ -95,7 +96,7 @@ const AuthForm = ({ formType }) => {
               value={formData.name}
               onChange={handleChange}
             />
-            {errors.name && <p className="error-message">{errors.name}</p>}
+            <ErrorMessage message={errors.name} />
           </div>
         )}
         <div>
@@ -107,7 +108,7 @@ const AuthForm = ({ formType }) => {
             value={formData.email}
             onChange={handleChange}
           />
-          {errors.email && <p className="error-message">{errors.email}</p>}
+          <ErrorMessage message={errors.email} />
         </div>
         <div>
           <label htmlFor="password">Password:</label>
@@ -119,9 +120,7 @@ const AuthForm = ({ formType }) => {
             onChange={handleChange}
             ref={passwordRef}
           />
-          {errors.password && (
-            <p className="error-message">{errors.password}</p>
-          )}
+          <ErrorMessage message={errors.password} />
         </div>
         {isRegister && (
           <div>
@@ -133,12 +132,10 @@ const AuthForm = ({ formType }) => {
               value={formData.confirmPassword}
               onChange={handleChange}
             />
-            {errors.confirmPassword && (
-              <p className="error-message">{errors.confirmPassword}</p>
-            )}
+            <ErrorMessage message={errors.confirmPassword} />
           </div>
         )}
-        {errorMessage && <p className="error-message">{errorMessage}</p>}
+        <ErrorMessage message={errorMessage} />
         {!isRegister && (
           <div className={styles.links}>
             <Link to="/reset/forgot-password">Forgot your password?</Link>

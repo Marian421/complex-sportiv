@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { resetPassword, verifyResetCode } from "../services/api";
+import ErrorMessage from "../components/ErrorMessage";
 
 const ResetPasswordPage = () => {
   const [searchParams] = useSearchParams();
@@ -10,6 +11,7 @@ const ResetPasswordPage = () => {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [success, setSuccess] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
     const verifyCode = async () => {
@@ -31,16 +33,16 @@ const ResetPasswordPage = () => {
 
   const handleReset = async () => {
     if (newPassword !== confirmPassword) {
-      alert("Passwords do not match.");
+      setErrorMessage("Passwords do not match.");
       return;
     }
 
     try {
-      await resetPassword(newPassword);
+      await resetPassword(code, newPassword);
 
       setSuccess(true);
     } catch (error) {
-      console.error(error.message);
+      setErrorMessage(error.message);
     }
   };
 
@@ -63,6 +65,7 @@ const ResetPasswordPage = () => {
         value={confirmPassword}
         onChange={(e) => setConfirmPassword(e.target.value)}
       />
+      <ErrorMessage message={errorMessage} />
       <button onClick={handleReset}>Reset Password</button>
     </div>
   );

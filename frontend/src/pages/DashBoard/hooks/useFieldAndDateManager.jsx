@@ -10,25 +10,27 @@ const useFieldAndDateManager = () => {
   const [selectedSlot, setSelectedSlot] = useState("");
   const [slots, setSlots] = useState([]);
   const [fields, setFields] = useState([]);
+  const [loadError, setLoadError] = useState("");
+
+  const loadFields = useCallback(async () => {
+    try {
+      const response = await fetchFields();
+      const data = await response.json();
+      setFields(data);
+      setFieldId(data[0]?.id || "");
+    } catch (error) {
+      setLoadError(error.message);
+    }
+  }, []);
 
   useEffect(() => {
-    const handleFetch = async () => {
-      try {
-        const response = await fetchFields();
-        const data = await response.json();
-        setFields(data);
-        setFieldId(data[0]?.id || "");
-      } catch (error) {
-        console.error(error);
-      }
-    };
-
-    handleFetch();
-  }, []);
+    loadFields();
+  }, [loadFields]);
 
   const fetchTimeSlots = useCallback(async () => {
     if (!fieldId || !selectedDate) return;
 
+    setLoadError("");
     try {
       const response = await timeSlots(fieldId, selectedDate);
       const data = await response.json();
@@ -36,7 +38,7 @@ const useFieldAndDateManager = () => {
       const availableSlot = data.find((slot) => !slot.isbooked);
       setSelectedSlot(availableSlot?.slot_id || "");
     } catch (error) {
-      console.error("Failed to fetch time slots", error.message);
+      setLoadError(error.message);
     }
   }, [fieldId, selectedDate]);
 
@@ -54,6 +56,8 @@ const useFieldAndDateManager = () => {
     fields,
     slots,
     fetchTimeSlots,
+    loadFields,
+    loadError,
   };
 };
 

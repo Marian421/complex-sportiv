@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { cancelReservation, getReservations } from "../../../services/api";
 import ReservationCard from "../../../components/ReservationCard";
+import ErrorMessage from "../../../components/ErrorMessage";
 import filterDates from "../../../services/filterDates";
 import styles from "./styles/ReservationHistory.module.css";
 
 const ReservationsHistory = () => {
   const [reservations, setReservations] = useState([]);
   const [dateFilter, setDateFilter] = useState("all");
+  const [errorMessage, setErrorMessage] = useState("");
 
   const filterdReservations = filterDates(reservations, dateFilter);
 
@@ -17,7 +19,7 @@ const ReservationsHistory = () => {
         const data = await response.json();
         setReservations(data);
       } catch (error) {
-        console.error("Couldn't get the reservations", error.message);
+        setErrorMessage(error.message);
       }
     };
 
@@ -25,11 +27,12 @@ const ReservationsHistory = () => {
   }, []);
 
   const handleCancel = async (reservationId) => {
+    setErrorMessage("");
     try {
       await cancelReservation(reservationId);
       setReservations((prev) => prev.filter((res) => res.id !== reservationId));
     } catch (error) {
-      console.error(error.message);
+      setErrorMessage(error.message);
     }
   };
 
@@ -48,6 +51,8 @@ const ReservationsHistory = () => {
       </select>
 
       <h2>Total: {filterdReservations.length}</h2>
+
+      <ErrorMessage message={errorMessage} />
 
       <div className={styles.cardsContainer}>
         {filterdReservations.map((reservation) => (

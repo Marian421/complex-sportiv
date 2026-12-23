@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useState } from "react";
 import { forgotPassword } from "../services/api";
+import ErrorMessage from "../components/ErrorMessage";
 
 const ForgotPasswordPage = () => {
   const [email, setEmail] = useState("");
@@ -33,7 +34,7 @@ const ForgotPasswordPage = () => {
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
           />
-          {errorMessage && <p className="error-message">{errorMessage}</p>}
+          <ErrorMessage message={errorMessage} />
           <button type="submit">Send reset link</button>
           <div>
             <Link to="/login">Back to login</Link>
