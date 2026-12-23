@@ -33,10 +33,14 @@ const watch = async (field) => {
     signal: stop.signal,
   });
   const reader = res.body.getReader();
+  let pending; // a read that timed out still gets the next message: keep it
   const next = async (ms = 2000) => {
-    const timer = new Promise((r) => setTimeout(r, ms, { value: undefined }));
-    const { value } = await Promise.race([reader.read(), timer]);
-    return value && new TextDecoder().decode(value);
+    pending ??= reader.read();
+    const timer = new Promise((r) => setTimeout(r, ms, "timeout"));
+    const result = await Promise.race([pending, timer]);
+    if (result === "timeout") return undefined;
+    pending = undefined;
+    return new TextDecoder().decode(result.value);
   };
   return { next, stop: () => stop.abort() };
 };
