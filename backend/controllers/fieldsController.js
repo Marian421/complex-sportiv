@@ -13,12 +13,12 @@ exports.getAvailability = async (req, res) => {
 
 exports.bookSlot = async (req, res) => {
   const { fieldId, slot_id: slotId, date } = req.valid;
-  const reservation = await reservationService.book(req.user, {
-    fieldId,
-    slotId,
-    date,
-  });
-  res.status(201).json({ message: "Reservation made", id: reservation.id });
+  const response = await reservationService.book(
+    req.user,
+    { fieldId, slotId, date },
+    req.get("Idempotency-Key"),
+  );
+  res.status(201).json(response);
 };
 
 exports.getReservationHistory = async (req, res) => {

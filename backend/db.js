@@ -10,3 +10,23 @@ const pool = new Pool({
 pool.on("error", (err) => console.error("Idle database client:", err.message));
 
 module.exports = pool;
+
+// Runs fn inside one transaction: either everything in it is saved, or nothing.
+module.exports.withTransaction = async (fn) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await fn(client);
+    await client.query("COMMIT");
+    client.release();
+    return result;
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+      client.release();
+    } catch (broken) {
+      client.release(broken); // dead connection: throw it away, don't reuse it
+    }
+    throw err;
+  }
+};

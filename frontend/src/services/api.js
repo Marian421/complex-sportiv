@@ -95,9 +95,10 @@ export const timeSlots = async (fieldId, date) => {
   );
 };
 
-export const bookField = async (fieldId, slotId, date) => {
+export const bookField = async (fieldId, slotId, date, bookingKey) => {
   const options = {
     method: "POST",
+    headers: { "Idempotency-Key": bookingKey },
     credentials: "include",
   };
 

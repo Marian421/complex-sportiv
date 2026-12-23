@@ -1,11 +1,27 @@
+const { withTransaction } = require("../db");
 const AppError = require("../errors");
 const reservations = require("../repositories/reservations");
+const { once } = require("./idempotency");
+const {
+  UNIQUE_VIOLATION,
+  FOREIGN_KEY_VIOLATION,
+} = require("../utils/pgErrors");
 const checkValidCancel = require("../utils/checkValidCancel");
 const sendReservationConfirmation = require("../emails/sendReservationEmail");
 
-const ensureFree = async ({ fieldId, date, slotId }) => {
-  if (await reservations.isTaken(fieldId, date, slotId)) {
-    throw new AppError(409, "Slot is unavailable");
+// No "is it free?" question first: between the answer and the insert, someone
+// else can book. We just insert, and the UNIQUE constraint picks one winner.
+const insertReservation = async (db, booking) => {
+  try {
+    return await reservations.create(db, booking);
+  } catch (err) {
+    if (err.code === UNIQUE_VIOLATION) {
+      throw new AppError(409, "Slot is unavailable");
+    }
+    if (err.code === FOREIGN_KEY_VIOLATION) {
+      throw new AppError(404, "Field or slot not found");
+    }
+    throw err;
   }
 };
 
@@ -25,22 +41,20 @@ const sendEmailWithRetry = async (email, reservation, date) => {
   }
 };
 
-exports.book = async (user, { fieldId, slotId, date }) => {
-  await ensureFree({ fieldId, date, slotId });
-  const reservation = await reservations.create({
-    userId: user.userId,
-    fieldId,
-    slotId,
-    date,
-  });
-  sendEmailWithRetry(user.email, reservation, date); // not awaited: see phase 5
-  return reservation;
+exports.book = async (user, { fieldId, slotId, date }, idempotencyKey) => {
+  const { response, reservation } = await withTransaction((db) =>
+    once(db, user.userId, idempotencyKey, { fieldId, slotId, date }, () =>
+      insertReservation(db, { userId: user.userId, fieldId, slotId, date }),
+    ),
+  );
+  if (reservation) sendEmailWithRetry(user.email, reservation, date); // see phase 5
+  return response;
 };
 
-exports.bookForGuest = async (admin, booking) => {
-  await ensureFree(booking);
-  return reservations.create({ ...booking, createdBy: admin.userId });
-};
+exports.bookForGuest = (admin, booking) =>
+  withTransaction((db) =>
+    insertReservation(db, { ...booking, createdBy: admin.userId }),
+  );
 
 exports.cancel = async (user, reservationId) => {
   const reservation = await reservations.findOwned(reservationId, user.userId);
@@ -48,5 +62,7 @@ exports.cancel = async (user, reservationId) => {
   if (!checkValidCancel(reservation.reservation_date, reservation.start_time)) {
     throw new AppError(400, "Can't cancel reservation");
   }
-  await reservations.removeOwned(reservationId, user.userId);
+  if (!(await reservations.removeOwned(reservationId, user.userId))) {
+    throw new AppError(404, "Invalid reservation id"); // cancelled twice at once
+  }
 };

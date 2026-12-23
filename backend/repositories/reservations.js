@@ -1,16 +1,7 @@
 const pool = require("../db");
 
-exports.isTaken = async (fieldId, date, slotId) => {
-  const { rowCount } = await pool.query(
-    `SELECT 1 FROM reservations
-     WHERE field_id = $1 AND reservation_date = $2 AND time_slot_id = $3`,
-    [fieldId, date, slotId],
-  );
-  return rowCount > 0;
-};
-
-exports.create = async (r) => {
-  const { rows } = await pool.query(
+exports.create = async (db, r) => {
+  const { rows } = await db.query(
     `WITH new_res AS (
        INSERT INTO reservations (user_id, guest_name, guest_phone, created_by,
                                  field_id, reservation_date, time_slot_id)
@@ -59,11 +50,13 @@ exports.findOwned = async (id, userId) => {
   return rows[0];
 };
 
-exports.removeOwned = (id, userId) =>
-  pool.query("DELETE FROM reservations WHERE id = $1 AND user_id = $2", [
-    id,
-    userId,
-  ]);
+exports.removeOwned = async (id, userId) => {
+  const { rowCount } = await pool.query(
+    "DELETE FROM reservations WHERE id = $1 AND user_id = $2",
+    [id, userId],
+  );
+  return rowCount === 1;
+};
 
 exports.availability = async (fieldId, date) => {
   const { rows } = await pool.query(

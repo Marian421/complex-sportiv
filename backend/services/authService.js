@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const config = require("../config");
+const { UNIQUE_VIOLATION } = require("../utils/pgErrors");
 const AppError = require("../errors");
 const users = require("../repositories/users");
 const passwordResets = require("../repositories/passwordResets");
@@ -15,10 +16,15 @@ const DUMMY_HASH = bcrypt.hashSync("no such user", HASH_ROUNDS);
 const sha256 = (text) => crypto.createHash("sha256").update(text).digest("hex");
 
 exports.register = async ({ name, email, password }) => {
-  if (await users.findByEmail(email)) {
-    throw new AppError(409, "user already registered");
+  const passwordHash = await bcrypt.hash(password, HASH_ROUNDS);
+  try {
+    return await users.create(name, email, passwordHash);
+  } catch (err) {
+    if (err.code === UNIQUE_VIOLATION) {
+      throw new AppError(409, "user already registered");
+    }
+    throw err;
   }
-  return users.create(name, email, await bcrypt.hash(password, HASH_ROUNDS));
 };
 
 exports.login = async ({ email, password }) => {
