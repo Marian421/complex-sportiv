@@ -8,6 +8,7 @@ const errorHandler = require("./middleware/errorHandler.js");
 const config = require("./config");
 const auth = require("./routes/auth.js");
 const fields = require("./routes/fields.js");
+const reservations = require("./routes/reservations.js");
 const admin = require("./routes/admin.js");
 
 const app = express();
@@ -23,6 +24,7 @@ app.get("/healthz", (req, res) => res.json({ status: "ok" }));
 app.use(checkOrigin);
 app.use("/auth", auth);
 app.use("/fields", fields);
+app.use("/reservations", reservations);
 app.use("/admin", admin);
 
 app.use((req, res) => res.status(404).json({ message: "Not found" }));

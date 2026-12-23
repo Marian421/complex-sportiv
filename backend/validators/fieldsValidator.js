@@ -1,30 +1,9 @@
 const Joi = require("joi");
+const { day, minutes } = require("./common");
 
-const getAvailabilityParams = Joi.object({
-  fieldId: Joi.number().integer().required(),
+const availabilityQuery = Joi.object({
+  date: day,
+  minutes: minutes.default(90),
 });
 
-const getAvailabilityQuery = Joi.object({
-  date: Joi.string().required(),
-});
-
-const bookSlotParams = Joi.object({
-  fieldId: Joi.number().integer().required(),
-  slot_id: Joi.number().integer().required(),
-});
-
-const bookSlotQuery = Joi.object({
-  date: Joi.string().required(),
-});
-
-const cancelReservationParams = Joi.object({
-  reservationId: Joi.number().integer().required(),
-});
-
-module.exports = {
-  getAvailabilityParams,
-  getAvailabilityQuery,
-  bookSlotParams,
-  bookSlotQuery,
-  cancelReservationParams,
-};
+module.exports = { availabilityQuery };

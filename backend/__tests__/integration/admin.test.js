@@ -6,6 +6,7 @@ const {
   loginAs,
   createField,
   inDays,
+  booking,
 } = require("../helpers/testApp");
 
 beforeEach(resetData);
@@ -14,17 +15,14 @@ afterAll(() => pool.end());
 test("admin routes refuse a normal user", async () => {
   const ana = await loginAs("ana");
   const field = await createField();
-  const res = await ana
-    .delete("/admin/delete-field")
-    .send({ field_id: field.id });
-  expect(res.status).toBe(403);
+  expect((await ana.delete(`/admin/fields/${field.id}`)).status).toBe(403);
 });
 
 test("an admin adds a field with a picture that can be downloaded", async () => {
   const admin = await loginAs("admin", "admin");
   const png = Buffer.from("iVBORw0KGgo=", "base64");
   const res = await admin
-    .post("/admin/add-field")
+    .post("/admin/fields")
     .field({
       name: "Teren 3",
       description: "",
@@ -37,30 +35,51 @@ test("an admin adds a field with a picture that can be downloaded", async () => 
   expect(image.status).toBe(200);
 });
 
+const guest = { guestName: "Ion Pop", guestPhone: "0712345678" };
+
 test("an admin books for a guest and sees it on that day", async () => {
   const admin = await loginAs("admin", "admin");
   const field = await createField();
-  const date = inDays(2);
-  const made = await admin.post("/admin/make-reservation").send({
-    guest_name: "Ion Pop",
-    guest_phone: "0712345678",
-    fieldId: field.id,
-    date,
-    slotId: 2,
-  });
+  const made = await admin
+    .post("/admin/reservations")
+    .send({ ...guest, ...(await booking(field)) });
   expect(made.status).toBe(201);
-  const day = await admin.get(
-    `/admin/see-reservations?fieldId=${field.id}&date=${date}`,
-  );
-  expect(day.body.find((s) => s.slot_id === 2).guest_name).toBe("Ion Pop");
+  const day = (n) =>
+    admin.get(`/admin/reservations?fieldId=${field.id}&date=${inDays(n)}`);
+  expect((await day(2)).body[0].guest_name).toBe("Ion Pop");
+  expect((await day(3)).body).toEqual([]);
 });
 
-test("an admin deletes a field", async () => {
+test("a field with upcoming bookings can't be removed, an empty one can", async () => {
+  const admin = await loginAs("admin", "admin");
+  const [busy, empty] = [await createField("Busy"), await createField("Empty")];
+  await admin
+    .post("/admin/reservations")
+    .send({ ...guest, ...(await booking(busy)) });
+  expect((await admin.delete(`/admin/fields/${busy.id}`)).status).toBe(409);
+  expect((await admin.delete(`/admin/fields/${empty.id}`)).status).toBe(200);
+  expect((await request(app).get("/fields")).body.map((f) => f.name)).toEqual([
+    "Busy",
+  ]);
+});
+
+test("new opening hours decide what can be booked", async () => {
   const admin = await loginAs("admin", "admin");
   const field = await createField();
-  expect(
-    (await admin.delete("/admin/delete-field").send({ field_id: field.id }))
-      .status,
-  ).toBe(200);
-  expect((await request(app).get("/fields")).body).toEqual([]);
+  const saved = await admin
+    .put(`/admin/fields/${field.id}/hours`)
+    .send({ hours: [] });
+  expect(saved.status).toBe(200);
+  const res = await admin
+    .post("/admin/reservations")
+    .send({ ...guest, ...(await booking(field)) });
+  expect(res.status).toBe(400);
+});
+
+test("an admin who booked for guests can still delete the account", async () => {
+  const admin = await loginAs("admin", "admin");
+  await admin
+    .post("/admin/reservations")
+    .send({ ...guest, ...(await booking(await createField())) });
+  expect((await admin.delete("/auth/delete-account")).status).toBe(200);
 });

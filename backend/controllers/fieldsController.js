@@ -1,31 +1,14 @@
 const fields = require("../repositories/fields");
-const reservations = require("../repositories/reservations");
-const reservationService = require("../services/reservationService");
 
-exports.getAllFields = async (req, res) => {
+exports.list = async (req, res) => {
   res.json(await fields.findAll());
 };
 
-exports.getAvailability = async (req, res) => {
-  const { fieldId, date } = req.valid;
-  res.json(await reservations.availability(fieldId, date));
+exports.hours = async (req, res) => {
+  res.json(await fields.getHours(req.valid.id));
 };
 
-exports.bookSlot = async (req, res) => {
-  const { fieldId, slot_id: slotId, date } = req.valid;
-  const response = await reservationService.book(
-    req.user,
-    { fieldId, slotId, date },
-    req.get("Idempotency-Key"),
-  );
-  res.status(201).json(response);
-};
-
-exports.getReservationHistory = async (req, res) => {
-  res.json(await reservations.findByUser(req.user.userId));
-};
-
-exports.cancelReservation = async (req, res) => {
-  await reservationService.cancel(req.user, req.valid.reservationId);
-  res.json({ message: "Reservation cancelled" });
+exports.availability = async (req, res) => {
+  const { id, date, minutes } = req.valid;
+  res.json(await fields.availability(id, date, minutes));
 };

@@ -1,40 +1,17 @@
 const express = require("express");
 const router = express.Router();
-const authenticateToken = require("../middleware/authenticateToken");
 const fieldsController = require("../controllers/fieldsController");
 const validate = require("../middleware/validate");
-const {
-  getAvailabilityParams,
-  getAvailabilityQuery,
-  bookSlotParams,
-  bookSlotQuery,
-  cancelReservationParams,
-} = require("../validators/fieldsValidator");
+const { idParam } = require("../validators/common");
+const { availabilityQuery } = require("../validators/fieldsValidator");
 
-router.get("/", fieldsController.getAllFields);
+router.get("/", fieldsController.list);
+router.get("/:id/hours", validate(idParam, "params"), fieldsController.hours);
 router.get(
-  "/reservations-history",
-  authenticateToken,
-  fieldsController.getReservationHistory,
-);
-router.get(
-  "/:fieldId/availability",
-  validate(getAvailabilityParams, "params"),
-  validate(getAvailabilityQuery, "query"),
-  fieldsController.getAvailability,
-);
-router.post(
-  "/book/:fieldId/:slot_id",
-  authenticateToken,
-  validate(bookSlotParams, "params"),
-  validate(bookSlotQuery, "query"),
-  fieldsController.bookSlot,
-);
-router.delete(
-  "/cancel-reservation/:reservationId",
-  authenticateToken,
-  validate(cancelReservationParams, "params"),
-  fieldsController.cancelReservation,
+  "/:id/availability",
+  validate(idParam, "params"),
+  validate(availabilityQuery, "query"),
+  fieldsController.availability,
 );
 
 module.exports = router;

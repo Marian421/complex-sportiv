@@ -1,39 +1,53 @@
 const { withTransaction } = require("../db");
 const AppError = require("../errors");
+const fields = require("../repositories/fields");
 const reservations = require("../repositories/reservations");
 const { once } = require("./idempotency");
-const {
-  UNIQUE_VIOLATION,
-  FOREIGN_KEY_VIOLATION,
-} = require("../utils/pgErrors");
-const checkValidCancel = require("../utils/checkValidCancel");
+const { EXCLUSION_VIOLATION } = require("../utils/pgErrors");
+const formatPeriod = require("../utils/formatPeriod");
 const sendReservationConfirmation = require("../emails/sendReservationEmail");
 
-// No "is it free?" question first: between the answer and the insert, someone
-// else can book. We just insert, and the UNIQUE constraint picks one winner.
-const insertReservation = async (db, booking) => {
+const MAX_DAYS_AHEAD = 60;
+
+// The rules every booking must pass, whoever makes it.
+const createReservation = async (db, booking) => {
+  const { fieldId, minutes } = booking;
+  const startsAt = new Date(booking.startsAt);
+  const daysAhead = (startsAt - Date.now()) / 86400000;
+  if (daysAhead <= 0) throw new AppError(400, "That time has passed");
+  if (daysAhead > MAX_DAYS_AHEAD) {
+    throw new AppError(400, `Bookings open ${MAX_DAYS_AHEAD} days ahead`);
+  }
+  if (startsAt.getTime() % (30 * 60000) !== 0) {
+    throw new AppError(400, "Bookings start on the hour or at half past");
+  }
+
+  const field = await fields.lock(db, fieldId);
+  if (!field) throw new AppError(404, "Field not found");
+  if (!(await fields.isOpen(db, field, startsAt, minutes))) {
+    throw new AppError(400, "The field is closed at that time");
+  }
+
   try {
-    return await reservations.create(db, booking);
+    const reservation = await reservations.create(db, {
+      ...booking,
+      startsAt,
+      price: (field.price_per_hour * minutes) / 60,
+    });
+    return { ...reservation, field };
   } catch (err) {
-    if (err.code === UNIQUE_VIOLATION) {
-      throw new AppError(409, "Slot is unavailable");
-    }
-    if (err.code === FOREIGN_KEY_VIOLATION) {
-      throw new AppError(404, "Field or slot not found");
+    if (err.code === EXCLUSION_VIOLATION) {
+      throw new AppError(409, "Someone already booked part of that time");
     }
     throw err;
   }
 };
 
-const sendEmailWithRetry = async (email, reservation, date) => {
+const sendEmailWithRetry = async (email, { field, starts_at, ends_at }) => {
+  const period = formatPeriod(starts_at, ends_at, field.timezone);
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      return await sendReservationConfirmation(
-        email,
-        reservation.field_name,
-        date,
-        reservation.slot_name,
-      );
+      return await sendReservationConfirmation(email, field.name, period);
     } catch (err) {
       console.error(`Email attempt ${attempt} failed:`, err.message);
       await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -41,28 +55,25 @@ const sendEmailWithRetry = async (email, reservation, date) => {
   }
 };
 
-exports.book = async (user, { fieldId, slotId, date }, idempotencyKey) => {
+exports.book = async (user, booking, idempotencyKey) => {
   const { response, reservation } = await withTransaction((db) =>
-    once(db, user.userId, idempotencyKey, { fieldId, slotId, date }, () =>
-      insertReservation(db, { userId: user.userId, fieldId, slotId, date }),
+    once(db, user.userId, idempotencyKey, booking, () =>
+      createReservation(db, { ...booking, userId: user.userId }),
     ),
   );
-  if (reservation) sendEmailWithRetry(user.email, reservation, date); // see phase 5
+  if (reservation) sendEmailWithRetry(user.email, reservation); // see phase 5
   return response;
 };
 
 exports.bookForGuest = (admin, booking) =>
   withTransaction((db) =>
-    insertReservation(db, { ...booking, createdBy: admin.userId }),
+    createReservation(db, { ...booking, createdBy: admin.userId }),
   );
 
-exports.cancel = async (user, reservationId) => {
-  const reservation = await reservations.findOwned(reservationId, user.userId);
-  if (!reservation) throw new AppError(404, "Invalid reservation id");
-  if (!checkValidCancel(reservation.reservation_date, reservation.start_time)) {
-    throw new AppError(400, "Can't cancel reservation");
+exports.cancel = async (user, id) => {
+  if (await reservations.cancel(id, user.userId)) return;
+  if (await reservations.isOwned(id, user.userId)) {
+    throw new AppError(400, "Too late to cancel: less than 30 minutes left");
   }
-  if (!(await reservations.removeOwned(reservationId, user.userId))) {
-    throw new AppError(404, "Invalid reservation id"); // cancelled twice at once
-  }
+  throw new AppError(404, "Reservation not found");
 };

@@ -1,11 +1,11 @@
 const sendEmail = require("./sendEmail");
 
-const sendReservationConfirmation = async (to, fieldName, date, slotName) => {
-  const subject = "Reservation Confirmation";
-  const text = `Your reservation for ${fieldName} on ${date} at ${slotName} has been made successfully.`;
-  const html = `<p>Your reservation for <strong>${fieldName}</strong> on <strong>${date}</strong> at <strong>${slotName}</strong> has been made successfully.</p>`;
-
-  return await sendEmail(to, subject, text, html);
-};
+const sendReservationConfirmation = (to, fieldName, period) =>
+  sendEmail(
+    to,
+    "Reservation Confirmation",
+    `Your reservation for ${fieldName} on ${period} has been made successfully.`,
+    `<p>Your reservation for <strong>${fieldName}</strong> on <strong>${period}</strong> has been made successfully.</p>`,
+  );
 
 module.exports = sendReservationConfirmation;

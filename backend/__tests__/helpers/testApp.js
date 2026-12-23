@@ -36,20 +36,44 @@ const loginAs = async (name, role) => {
     cookie,
     get: as("get"),
     post: as("post"),
+    put: as("put"),
     delete: as("delete"),
   };
 };
 
-const createField = async (name = "Teren 1") => {
+const createField = async (
+  name = "Teren 1",
+  opens = "10:00",
+  closes = "22:00",
+) => {
   const { rows } = await pool.query(
     "INSERT INTO fields (name, location, price_per_hour) VALUES ($1, 'Bacau', 100) RETURNING *",
     [name],
+  );
+  await pool.query(
+    "INSERT INTO opening_hours SELECT $1, d, $2, $3 FROM generate_series(1, 7) d",
+    [rows[0].id, opens, closes],
   );
   return rows[0];
 };
 
 const inDays = (days) =>
   new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+
+// The exact moment a clock in Bacau shows this time, that many days from now.
+const at = async (days, time) => {
+  const { rows } = await pool.query(
+    "SELECT ($1::date + $2::time) AT TIME ZONE 'Europe/Bucharest' AS moment",
+    [inDays(days), time],
+  );
+  return rows[0].moment.toISOString();
+};
+
+const booking = async (field, time = "18:00", minutes = 90, days = 2) => ({
+  fieldId: field.id,
+  startsAt: await at(days, time),
+  minutes,
+});
 
 module.exports = {
   app,
@@ -61,4 +85,6 @@ module.exports = {
   loginAs,
   createField,
   inDays,
+  at,
+  booking,
 };

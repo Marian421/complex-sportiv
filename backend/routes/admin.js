@@ -5,36 +5,43 @@ const checkAdminRole = require("../middleware/checkAdminRole");
 const adminController = require("../controllers/adminController");
 const { upload } = require("../utils/imageStorage");
 const validate = require("../middleware/validate");
+const { idParam } = require("../validators/common");
 const {
-  makeReservation,
-  seeReservationsQuery,
-  deleteField,
+  guestBooking,
+  dayQuery,
   addField,
+  openingHours,
 } = require("../validators/adminValidator");
 
 // Who are you, may you be here? Only then look at the input.
 router.use(authenticateToken, checkAdminRole);
 
-router.post(
-  "/make-reservation",
-  validate(makeReservation),
-  adminController.makeReservation,
-);
 router.get(
-  "/see-reservations",
-  validate(seeReservationsQuery, "query"),
-  adminController.seeReservations,
-);
-router.delete(
-  "/delete-field",
-  validate(deleteField),
-  adminController.deleteField,
+  "/reservations",
+  validate(dayQuery, "query"),
+  adminController.daySchedule,
 );
 router.post(
-  "/add-field",
+  "/reservations",
+  validate(guestBooking),
+  adminController.bookForGuest,
+);
+router.post(
+  "/fields",
   upload.single("image"),
   validate(addField),
   adminController.addField,
+);
+router.delete(
+  "/fields/:id",
+  validate(idParam, "params"),
+  adminController.removeField,
+);
+router.put(
+  "/fields/:id/hours",
+  validate(idParam, "params"),
+  validate(openingHours),
+  adminController.setHours,
 );
 
 module.exports = router;

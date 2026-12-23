@@ -29,6 +29,11 @@ const seed = async () => {
       field,
     );
   }
+  await pool.query(
+    `INSERT INTO opening_hours
+     SELECT f.id, d, '10:00', '22:00' FROM fields f, generate_series(1, 7) d
+     ON CONFLICT DO NOTHING`,
+  );
   console.log("Seeded. Log in as ana@example.com / demo1234 (or admin@...)");
 };
 
