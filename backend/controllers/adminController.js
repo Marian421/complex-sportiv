@@ -1,4 +1,5 @@
 const pool = require("../db");
+const { saveImage } = require("../utils/imageStorage");
 
 exports.makeReservation = async (req, res) => {
   try {
@@ -119,7 +120,12 @@ exports.modifyFieldDetails = async (req, res) => {
 exports.addField = async (req, res) => {
   try {
     const { name, description, location, price_per_hour } = req.body;
-    const imagePath = req.file.path;
+    if (!req.file) {
+      return res
+        .status(400)
+        .json({ message: "A JPG or PNG image is required" });
+    }
+    const imagePath = await saveImage(req.file);
 
     const result = await pool.query(
       `INSERT INTO fields (name, description, location, price_per_hour, image_path)

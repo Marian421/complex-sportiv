@@ -1,22 +1,12 @@
-require("dotenv").config();
-const Pool = require("pg").Pool;
+const { Pool } = require("pg");
+const config = require("./config");
 
-let pool;
+const pool = new Pool({
+  connectionString: config.databaseUrl,
+  ssl: config.databaseSsl ? { rejectUnauthorized: false } : undefined,
+});
 
-if (process.env.NODE_ENV === "PRODUCTION") {
-  pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-    ssl: { rejectUnauthorized: false },
-  });
-} else {
-  pool = new Pool();
-}
-
-if (process.env.NODE_ENV !== "test") {
-  pool
-    .connect()
-    .then(() => console.log("Connected to the database!"))
-    .catch((err) => console.error("Database connection error:", err.stack));
-}
+// Without this handler, an idle connection dropped by Postgres crashes Node.
+pool.on("error", (err) => console.error("Idle database client:", err.message));
 
 module.exports = pool;

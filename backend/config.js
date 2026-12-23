@@ -1,0 +1,41 @@
+// Every setting the app reads from the environment, in one place.
+// The same image runs on the laptop, in CI and on the cluster: only these change.
+require("dotenv").config({ quiet: true });
+
+const env = process.env;
+const isTest = env.NODE_ENV === "test";
+
+const required = (name) => {
+  if (!env[name]) throw new Error(`Missing environment variable ${name}`);
+  return env[name];
+};
+
+module.exports = {
+  isTest,
+  port: Number(env.PORT || 5000),
+  databaseUrl: env.DATABASE_URL, // when unset, pg falls back to PGHOST, PGUSER...
+  // "PRODUCTION" is what the live server sets today
+  databaseSsl: env.DATABASE_SSL === "true" || env.NODE_ENV === "PRODUCTION",
+  jwtSecret: isTest ? "test-secret" : required("JWT_SECRET"),
+  clientUrl: env.CLIENT_URL || "https://complex-sportiv.vercel.app",
+  corsOrigins: (
+    env.CORS_ORIGINS ||
+    "http://localhost:5173,https://complex-sportiv.vercel.app"
+  ).split(","),
+  cookie: {
+    httpOnly: true,
+    secure: env.COOKIE_SECURE !== "false",
+    sameSite: env.COOKIE_SAMESITE || "None",
+  },
+  email: {
+    provider: isTest ? "memory" : env.EMAIL_PROVIDER || "sendgrid",
+    from: env.EMAIL_FROM || "no-reply@complex-sportiv.local",
+    smtpUrl: env.SMTP_URL || "smtp://localhost:1025",
+    sendgridKey: env.SENDGRID_API_KEY,
+  },
+  images: {
+    storage: isTest ? "local" : env.IMAGE_STORAGE || "cloudinary",
+    dir: env.UPLOADS_DIR || `${__dirname}/uploads`,
+    publicBase: env.UPLOADS_PUBLIC_BASE || "/api/uploads",
+  },
+};

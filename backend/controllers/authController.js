@@ -1,6 +1,7 @@
 const pool = require("../db");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const config = require("../config");
 const generateResetCode = require("../utils/generateResetCode");
 const sendResetEmail = require("../emails/sendResetEmail");
 
@@ -18,12 +19,11 @@ exports.register = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const newUser = await pool.query(
-      "INSERT INTO users (name, email, password) VALUES ($1, $2, $3) RETURNING *",
+      "INSERT INTO users (name, email, password) VALUES ($1, $2, $3) RETURNING id, name, email, role, created_at",
       [name, email, hashedPassword],
     );
 
-    const { password: _, ...userWithoutPassword } = newUser.rows[0];
-    res.json(userWithoutPassword);
+    res.json(newUser.rows[0]);
   } catch (err) {
     console.error(err.message);
     res.status(500).json({ message: "Server error" });
@@ -46,14 +46,12 @@ exports.login = async (req, res) => {
 
     const token = jwt.sign(
       { userId: user.rows[0].id, role: user.rows[0].role, email },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN },
+      config.jwtSecret,
+      { expiresIn: "2h" },
     );
 
     res.cookie("token", token, {
-      httpOnly: true,
-      secure: true,
-      sameSite: "None",
+      ...config.cookie,
       maxAge: 2 * 60 * 60 * 1000,
     });
 
@@ -85,7 +83,7 @@ exports.reset = async (req, res) => {
     );
 
     const code = generateResetCode();
-    const resetLink = `https://complex-sportiv.vercel.app/reset/new-password?code=${code}`;
+    const resetLink = `${config.clientUrl}/reset/new-password?code=${code}`;
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     const inserted = await pool.query(
@@ -93,8 +91,9 @@ exports.reset = async (req, res) => {
       [userId, code, expiresAt],
     );
 
-    const emailSent = await sendResetEmail(email, resetLink);
-    if (!emailSent) {
+    try {
+      await sendResetEmail(email, resetLink);
+    } catch {
       await pool.query("DELETE FROM reset_password WHERE id = $1", [
         inserted.rows[0].id,
       ]);
@@ -126,14 +125,12 @@ exports.verifyResetCode = async (req, res) => {
     }
 
     const userId = result.rows[0].user_id;
-    const resetToken = jwt.sign({ userId }, process.env.JWT_SECRET, {
+    const resetToken = jwt.sign({ userId }, config.jwtSecret, {
       expiresIn: "1h",
     });
 
     res.cookie("token", resetToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: "None",
+      ...config.cookie,
       maxAge: 60 * 60 * 1000,
     });
 
@@ -166,9 +163,7 @@ exports.resetPassword = async (req, res) => {
     );
 
     res.clearCookie("token", {
-      httpOnly: true,
-      secure: true,
-      sameSite: "None",
+      ...config.cookie,
     });
 
     res.json({ message: "Password successfully updated!" });
@@ -200,9 +195,7 @@ exports.getMe = async (req, res) => {
 
 exports.logout = (req, res) => {
   res.clearCookie("token", {
-    httpOnly: true,
-    secure: true,
-    sameSite: "None",
+    ...config.cookie,
   });
 
   res.json({ message: "Logged out successfully" });

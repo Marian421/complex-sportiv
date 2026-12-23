@@ -1,26 +1,31 @@
-const sgMail = require("@sendgrid/mail");
+const config = require("../config");
 
-sgMail.setApiKey(process.env.SENDGRID_API_KEY);
+// One function, three ways to deliver. The rest of the app never knows which.
+const outbox = []; // what tests look at
 
-const sendEmail = async (to, subject, text, html) => {
-  try {
-    const msg = {
-      to,
-      from: "herciumarian8@gmail.com", // must be verified in SendGrid
-      subject,
-      text,
-      html,
-    };
-    const result = await sgMail.send(msg);
-    console.log("Email sent successfully");
-    return result[0].statusCode === 202 ? 1 : 0;
-  } catch (error) {
-    console.error("Email send error:", error);
-    if (error.response) {
-      console.error(error.response.body);
-    }
-    throw error;
-  }
+const providers = {
+  memory: async (msg) => outbox.push(msg),
+
+  smtp: async (msg) => {
+    const nodemailer = require("nodemailer");
+    await nodemailer.createTransport(config.email.smtpUrl).sendMail(msg);
+  },
+
+  sendgrid: async (msg) => {
+    const sgMail = require("@sendgrid/mail");
+    sgMail.setApiKey(config.email.sendgridKey);
+    await sgMail.send(msg);
+  },
 };
 
+const sendEmail = (to, subject, text, html) =>
+  providers[config.email.provider]({
+    to,
+    from: config.email.from,
+    subject,
+    text,
+    html,
+  });
+
 module.exports = sendEmail;
+module.exports.outbox = outbox;

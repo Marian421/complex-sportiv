@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const config = require("../config");
 
 const authenticateToken = (req, res, next) => {
   const token = req.cookies.token;
@@ -8,10 +9,10 @@ const authenticateToken = (req, res, next) => {
   }
 
   try {
-    const verified = jwt.verify(token, process.env.JWT_SECRET);
+    const verified = jwt.verify(token, config.jwtSecret);
     req.user = verified;
     next();
-  } catch (err) {
+  } catch {
     res.status(403).json({ message: "Invalid token" });
   }
 };
