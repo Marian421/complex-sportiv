@@ -1,4 +1,3 @@
-import { describe } from "node:test";
 import getTotalPrice from "../services/getTotalPrice";
 
 describe("getTotalPrice", () => {

@@ -1,9 +1,6 @@
-const getTotalPrice = (
-  pricePerHour: string,
-  duration: string = "1.5",
-): string => {
-  const price: number = parseFloat(pricePerHour);
-  const dur: number = parseFloat(duration);
+const getTotalPrice = (pricePerHour, duration = "1.5") => {
+  const price = parseFloat(pricePerHour);
+  const dur = parseFloat(duration);
 
   if (Number.isNaN(price) || Number.isNaN(dur)) {
     throw new Error(

@@ -1,4 +1,4 @@
-import { use, useState } from "react";
+import { useState } from "react";
 import { postField } from "../../../services/api";
 import { useAuth } from "../../../contexts/AuthContext";
 
@@ -30,7 +30,6 @@ const AddField = () => {
     });
 
     try {
-      console.log(data);
       await postField(data);
     } catch (error) {
       console.error(error.message);

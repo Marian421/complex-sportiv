@@ -5,8 +5,9 @@ const fetchData = async (url, options = {}) => {
     const response = await fetch(`${BASE_URL}${url}`, options);
 
     if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.message || `Error: ${response.statusText}`);
+      // a proxy error page (e.g. 502 from nginx) is HTML, not JSON
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || `Error: ${response.status}`);
     }
 
     return response;

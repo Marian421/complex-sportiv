@@ -17,11 +17,12 @@ const router = createBrowserRouter([
   },
   {
     path: "/login",
-    element: <AuthForm formType={"login"} />,
+    // the keys give each form its own state when moving between /login and /register
+    element: <AuthForm key="login" formType={"login"} />,
   },
   {
     path: "/register",
-    element: <AuthForm formType={"register"} />,
+    element: <AuthForm key="register" formType={"register"} />,
   },
   {
     path: "/reset/new-password",

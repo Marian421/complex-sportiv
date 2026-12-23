@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
 import { RiCalendarLine } from "react-icons/ri";
-import { bookField, timeSlots } from "../../services/api";
+import { bookField, fetchFields, timeSlots } from "../../services/api";
 import TimeSlotCard from "../../components/TimeSlotCard";
 import Modal from "react-modal";
 import { useAuth } from "../../contexts/AuthContext";
@@ -15,7 +15,8 @@ const FieldDetails = () => {
   const { fieldId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { field } = location.state || {};
+  const [field, setField] = useState(location.state?.field);
+  const [fieldMissing, setFieldMissing] = useState(false);
   const [timeSlotsAvailability, setTimeSlotsAvailability] = useState([]);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showCalendar, setShowCalendar] = useState(false);
@@ -24,12 +25,14 @@ const FieldDetails = () => {
   const [selectedSlot, setSelectedSlot] = useState(null);
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [bookingError, setBookingError] = useState("");
 
   const openModal = (slot) => {
     if (!user) {
       setShowLoginPrompt(true);
       return;
     }
+    setBookingError("");
     setSelectedSlot(slot);
     setIsModalOpen(true);
   };
@@ -61,18 +64,17 @@ const FieldDetails = () => {
 
   const handleBooking = async () => {
     const dateToUse = dayjs(selectedDate).format("YYYY/MM/DD");
+    setBookingError("");
+    setLoading(true);
     try {
-      setLoading(true);
       await bookField(fieldId, selectedSlot.slot_id, dateToUse);
-      const updatedSlots = await timeSlots(fieldId, dateToUse);
-      const data = await updatedSlots.json();
-      setTimeSlotsAvailability(data);
       closeModal();
     } catch (error) {
-      console.error("Booking failed:", error);
-    } finally {
-      setLoading(false);
+      setBookingError(error.message);
     }
+    // refresh after a failure too: the usual reason is that someone else took the slot
+    await fetchTimeSlots(fieldId, selectedDate);
+    setLoading(false);
   };
 
   useEffect(() => {
@@ -80,7 +82,29 @@ const FieldDetails = () => {
     fetchTimeSlots(fieldId, formattedDate);
   }, [fieldId, selectedDate]);
 
-  if (!field) return <p>Missing field details</p>;
+  // the field comes from the list page; on a direct link there is no state, so look it up
+  useEffect(() => {
+    if (field) return;
+
+    const loadField = async () => {
+      try {
+        const response = await fetchFields();
+        const fields = await response.json();
+        const found = fields.find((item) => String(item.id) === fieldId);
+        setField(found);
+        setFieldMissing(!found);
+      } catch (error) {
+        console.error(error.message);
+        setFieldMissing(true);
+      }
+    };
+
+    loadField();
+  }, [field, fieldId]);
+
+  if (!field) {
+    return <p>{fieldMissing ? "Missing field details" : "Loading..."}</p>;
+  }
 
   return (
     <div className={styles.fieldDetails}>
@@ -160,7 +184,12 @@ const FieldDetails = () => {
             {selectedDate.toDateString()}?
           </p>
         )}
-        <button className={styles.modalButtons} onClick={handleBooking}>
+        {bookingError && <p className="error-message">{bookingError}</p>}
+        <button
+          className={styles.modalButtons}
+          onClick={handleBooking}
+          disabled={loading}
+        >
           Yes, Book it!
         </button>
         <button className={styles.cancel} onClick={closeModal}>

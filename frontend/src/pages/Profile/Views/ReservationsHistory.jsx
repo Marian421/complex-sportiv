@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { cancelReservation, getReservations } from "../../../services/api";
-import formatDate from "../../../services/formatDate";
 import ReservationCard from "../../../components/ReservationCard";
 import filterDates from "../../../services/filterDates";
 import styles from "./styles/ReservationHistory.module.css";
@@ -16,7 +15,6 @@ const ReservationsHistory = () => {
       try {
         const response = await getReservations();
         const data = await response.json();
-        console.log(data);
         setReservations(data);
       } catch (error) {
         console.error("Couldn't get the reservations", error.message);

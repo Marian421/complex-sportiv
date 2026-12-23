@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { fetchFields, timeSlots } from "../../../services/api";
 import dayjs from "dayjs";
 
@@ -26,11 +26,11 @@ const useFieldAndDateManager = () => {
     handleFetch();
   }, []);
 
-  const fetchTimeSlots = async (date = selectedDate) => {
-    if (!fieldId || !date) return;
+  const fetchTimeSlots = useCallback(async () => {
+    if (!fieldId || !selectedDate) return;
 
     try {
-      const response = await timeSlots(fieldId, date);
+      const response = await timeSlots(fieldId, selectedDate);
       const data = await response.json();
       setSlots(data);
       const availableSlot = data.find((slot) => !slot.isbooked);
@@ -38,11 +38,11 @@ const useFieldAndDateManager = () => {
     } catch (error) {
       console.error("Failed to fetch time slots", error.message);
     }
-  };
+  }, [fieldId, selectedDate]);
 
   useEffect(() => {
     fetchTimeSlots();
-  }, [fieldId, selectedDate]);
+  }, [fetchTimeSlots]);
 
   return {
     fieldId,

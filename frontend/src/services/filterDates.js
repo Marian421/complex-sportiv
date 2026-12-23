@@ -1,12 +1,13 @@
 import dayjs from "dayjs";
 
-const today = dayjs();
-
 const filterDates = (reservations, dateFilter) => {
   if (!Array.isArray(reservations) || reservations.length === 0) {
     console.error("No reservations to filter.");
     return [];
   }
+
+  // read the clock on every call: a tab left open past midnight must not keep yesterday's date
+  const now = dayjs();
 
   return reservations.filter((reservation) => {
     if (!reservation || !reservation.reservation_date) {
@@ -32,11 +33,11 @@ const filterDates = (reservations, dateFilter) => {
       case "all":
         return true;
       case "today":
-        return resDate.isSame(today, "day");
+        return resDate.isSame(now, "day");
       case "past":
-        return resDate.isBefore(today, "minutes");
+        return resDate.isBefore(now, "minutes");
       case "upcoming":
-        return resDate.isAfter(today, "minutes");
+        return resDate.isAfter(now, "minutes");
       default:
         console.error("Invalid date filter:", dateFilter);
         return true;

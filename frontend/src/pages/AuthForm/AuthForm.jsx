@@ -54,7 +54,6 @@ const AuthForm = ({ formType }) => {
   const submitForm = async (e) => {
     e.preventDefault();
     if (validateForm()) {
-      console.log(`${formType} form submitted!`, formData);
       try {
         if (isRegister) {
           const { name, email, password } = formData;
@@ -144,7 +143,7 @@ const AuthForm = ({ formType }) => {
           <div className={styles.links}>
             <Link to="/reset/forgot-password">Forgot your password?</Link>
             <Link to="/register" onClick={() => setErrorMessage("")}>
-              Don't have an account?
+              Don&apos;t have an account?
             </Link>
           </div>
         )}

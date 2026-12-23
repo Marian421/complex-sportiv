@@ -12,19 +12,20 @@ const ResetPasswordPage = () => {
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
-    try {
-      const verifyCode = async () => {
+    const verifyCode = async () => {
+      try {
         await verifyResetCode(code);
-
         setIsValid(true);
-      };
-      if (code) {
-        verifyCode();
-      } else {
+      } catch (error) {
+        console.error(error.message);
         setIsValid(false);
       }
-    } catch (error) {
-      console.error(error.message);
+    };
+
+    if (code) {
+      verifyCode();
+    } else {
+      setIsValid(false);
     }
   }, [code]);
 

@@ -11,8 +11,7 @@ const RemoveField = () => {
 
   const handleDelete = async () => {
     try {
-      const response = await deleteField(fieldId);
-      console.log("Delete response:", response);
+      await deleteField(fieldId);
       setIsModalOpen(false);
     } catch (err) {
       console.error("Delete failed:", err);

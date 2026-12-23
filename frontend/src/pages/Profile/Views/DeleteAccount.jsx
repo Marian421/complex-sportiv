@@ -22,7 +22,7 @@ const DeleteAccount = () => {
   return (
     <div className={styles.container}>
       {errorMessage ? (
-        <p className={styles.error - message}>errorMessage</p>
+        <p className={styles.error}>{errorMessage}</p>
       ) : (
         <>
           <p className={styles.message}>

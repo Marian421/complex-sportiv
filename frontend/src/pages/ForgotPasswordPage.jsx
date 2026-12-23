@@ -5,18 +5,17 @@ import { forgotPassword } from "../services/api";
 const ForgotPasswordPage = () => {
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
-  const [errorMessage, setErrorMesage] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const response = await forgotPassword(email);
-
-      console.log("Password reset link sent to:", email);
-
+      await forgotPassword(email);
+      setErrorMessage("");
       setSubmitted(true);
     } catch (error) {
       console.error("Fetch error", error.message);
+      setErrorMessage(error.message);
       setEmail("");
     }
   };
@@ -34,6 +33,7 @@ const ForgotPasswordPage = () => {
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
           />
+          {errorMessage && <p className="error-message">{errorMessage}</p>}
           <button type="submit">Send reset link</button>
           <div>
             <Link to="/login">Back to login</Link>

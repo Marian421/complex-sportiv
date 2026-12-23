@@ -2,7 +2,16 @@ import filterDates from "../services/filterDates";
 import dayjs from "dayjs";
 
 describe("filterDates", () => {
-  const today = dayjs().add(30, "minutes");
+  // fixed clock, so the results don't depend on when the tests run
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(2025, 3, 24, 12, 0) });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const today = dayjs(new Date(2025, 3, 24));
   const tomorrow = today.add(1, "day");
   const yesterday = today.subtract(1, "day");
 
@@ -10,14 +19,17 @@ describe("filterDates", () => {
     {
       id: 1,
       reservation_date: today,
+      start_time: "18:00:00",
     },
     {
       id: 2,
       reservation_date: tomorrow,
+      start_time: "18:00:00",
     },
     {
       id: 3,
       reservation_date: yesterday,
+      start_time: "18:00:00",
     },
   ];
 
@@ -38,7 +50,7 @@ describe("filterDates", () => {
     expect(filterDates(reservations, "today")[0]).toEqual(reservations[0]);
   });
 
-  it("should return empty array for invalid filter", () => {
+  it("should return all entries for an invalid filter", () => {
     expect(filterDates(reservations, "invalid")).toEqual(reservations);
   });
 
@@ -48,8 +60,8 @@ describe("filterDates", () => {
 
   it("should return an empty array if reservation date is invalid", () => {
     const invalidReservations = [
-      { id: 1, reservation_date: "invalid-date" },
-      { id: 2, reservation_date: null },
+      { id: 1, reservation_date: "invalid-date", start_time: "18:00:00" },
+      { id: 2, reservation_date: null, start_time: "18:00:00" },
     ];
 
     const result = filterDates(invalidReservations, "all");
@@ -58,15 +70,31 @@ describe("filterDates", () => {
 
   it("should handle null or undefined reservation", () => {
     const invalidReservations = [
-      { id: 1, reservation_date: today.format("YYYY-MM-DD") },
+      {
+        id: 1,
+        reservation_date: today.format("YYYY-MM-DD"),
+        start_time: "18:00:00",
+      },
       null,
-      { id: 2, reservation_date: tomorrow },
+      { id: 2, reservation_date: tomorrow, start_time: "18:00:00" },
     ];
 
     const result = filterDates(invalidReservations, "all");
     expect(result).toEqual([
-      { id: 1, reservation_date: today.format("YYYY-MM-DD") },
-      { id: 2, reservation_date: tomorrow },
+      {
+        id: 1,
+        reservation_date: today.format("YYYY-MM-DD"),
+        start_time: "18:00:00",
+      },
+      { id: 2, reservation_date: tomorrow, start_time: "18:00:00" },
     ]);
+  });
+
+  it("should use the current date on every call", () => {
+    expect(filterDates(reservations, "today")).toEqual([reservations[0]]);
+
+    jest.setSystemTime(new Date(2025, 3, 25, 12, 0));
+
+    expect(filterDates(reservations, "today")).toEqual([reservations[1]]);
   });
 });
