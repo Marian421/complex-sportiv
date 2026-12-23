@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { getCurrentUser, handleLogout, loginUser } from '../services/api';
+import { createContext, useContext, useEffect, useState } from "react";
+import { getCurrentUser, handleLogout, loginUser } from "../services/api";
 
 const AuthContext = createContext();
 
@@ -10,18 +10,17 @@ export function AuthProvider({ children }) {
   const fetchUser = async () => {
     try {
       const response = await getCurrentUser();
-  
+
       const data = await response.json();
 
       setUser(data);
-      
     } catch (error) {
       console.error("Error", error.message);
       setUser(null);
     } finally {
       setLoading(false);
     }
-  }
+  };
   useEffect(() => {
     fetchUser();
   }, []);
@@ -35,9 +34,9 @@ export function AuthProvider({ children }) {
       return data;
     } catch (error) {
       console.error("Login error", error.message);
-      throw error; 
+      throw error;
     }
-  }
+  };
 
   const logout = async () => {
     try {
@@ -47,7 +46,7 @@ export function AuthProvider({ children }) {
       console.error("Error when trying to logout", error);
       throw error;
     }
-  }
+  };
 
   return (
     <AuthContext.Provider value={{ user, setUser, loading, login, logout }}>

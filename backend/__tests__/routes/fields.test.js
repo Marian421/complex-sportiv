@@ -176,11 +176,9 @@ describe("Fields routes", () => {
       const slot_id = "1";
       const date = "2025-04-08";
 
-      pool.query
-        .mockResolvedValueOnce({ rowCount: 0 })
-        .mockResolvedValueOnce({
-          rows: [{ field_name: "name of field", slot_name: "name of slot" }],
-        });
+      pool.query.mockResolvedValueOnce({ rowCount: 0 }).mockResolvedValueOnce({
+        rows: [{ field_name: "name of field", slot_name: "name of slot" }],
+      });
 
       sendReservationConfirmation.mockResolvedValueOnce(0);
 
@@ -205,11 +203,9 @@ describe("Fields routes", () => {
       const slot_id = "1";
       const date = "2025-04-08";
 
-      pool.query
-        .mockResolvedValueOnce({ rowCount: 0 })
-        .mockResolvedValueOnce({
-          rows: [{ field_name: "name of field", slot_name: "name of slot" }],
-        });
+      pool.query.mockResolvedValueOnce({ rowCount: 0 }).mockResolvedValueOnce({
+        rows: [{ field_name: "name of field", slot_name: "name of slot" }],
+      });
 
       sendReservationConfirmation.mockResolvedValueOnce(1);
 

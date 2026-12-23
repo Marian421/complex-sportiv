@@ -4,62 +4,60 @@ import FieldSelector from "../Components/FieldSelector";
 import useFieldAndDateManager from "../hooks/useFieldAndDateManager";
 import { seeReservations } from "../../../services/api";
 import ReservationCard from "../Components/ReservationCard";
-import styles from "./styles/SeeReservations.module.css"
+import styles from "./styles/SeeReservations.module.css";
 
 const SeeReservations = () => {
+  const [slots, setSlots] = useState([]);
 
-    const [slots, setSlots] = useState([]);
+  const { selectedDate, setSelectedDate, fields, fieldId, setFieldId } =
+    useFieldAndDateManager();
 
-    const {
-        selectedDate,
-        setSelectedDate,
-        fields,
+  useEffect(() => {
+    if (fieldId === "" || selectedDate === "") {
+      return;
+    }
+
+    const fetchContact = async () => {
+      const response = await seeReservations({
         fieldId,
-        setFieldId
-    } = useFieldAndDateManager();
+        date: selectedDate,
+      });
 
-    useEffect(() => {
-        if (fieldId === "" || selectedDate === "") {
-            return;
-        }
+      const data = await response.json();
+      console.log(data);
+      setSlots(data);
+    };
 
-        const fetchContact = async () => {
-            const response = await seeReservations({
-                fieldId,
-                date: selectedDate
-            });
+    fetchContact();
+  }, [selectedDate, fieldId]);
 
-            const data = await response.json();
-            console.log(data);
-            setSlots(data);
-        };
+  const hasReservations = (list) => {
+    const thereAreReservations = list.some((object) => object.isbooked);
+    return thereAreReservations;
+  };
 
-        fetchContact();
-    }, [selectedDate, fieldId]);
+  const renderReservations = (slots) => {
+    return slots.map(
+      (slot) =>
+        slot.isbooked && (
+          <ReservationCard key={slot.slot_id} reservationDetails={slot} />
+        ),
+    );
+  };
 
-    const hasReservations = (list) => {
-        const thereAreReservations = list.some(object => object.isbooked);
-        return thereAreReservations;
-    }
-
-    const renderReservations = (slots) => {
-        return slots.map((slot) => (
-            slot.isbooked &&  <ReservationCard key={slot.slot_id} reservationDetails={slot} />
-        ))
-    }
-
-    return <div className={ styles.container }>
-        <div className={ styles.controls }>
-            <DatePicker selectedDate={selectedDate} onChange={setSelectedDate}/>
-            <FieldSelector fields={fields} value={fieldId} onChange={setFieldId}/>
-        </div>
-        <div className={ styles.reservationsContainer }>
-            {
-                slots && 
-                hasReservations(slots) ? renderReservations(slots) : "No reservations"
-            }
-        </div>
+  return (
+    <div className={styles.container}>
+      <div className={styles.controls}>
+        <DatePicker selectedDate={selectedDate} onChange={setSelectedDate} />
+        <FieldSelector fields={fields} value={fieldId} onChange={setFieldId} />
+      </div>
+      <div className={styles.reservationsContainer}>
+        {slots && hasReservations(slots)
+          ? renderReservations(slots)
+          : "No reservations"}
+      </div>
     </div>
+  );
 };
 
 export default SeeReservations;

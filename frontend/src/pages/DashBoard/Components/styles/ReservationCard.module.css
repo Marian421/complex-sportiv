@@ -8,23 +8,23 @@
 }
 
 .userCard:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
 }
 
 .time {
-    margin-top: 1rem;
-    margin-bottom: 1rem;
-    font-size: 1.5rem;
-} 
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+  font-size: 1.5rem;
+}
 
-p{
-    font-size: 1.25rem;
-    font-weight: 800;
-    color: var(--color-primary)
+p {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--color-primary);
 }
 
 p span {
-    color: black;
-    font-weight: 100;
+  color: black;
+  font-weight: 100;
 }

@@ -1,5 +1,5 @@
 .container {
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
   max-width: 900px;
   margin: 0 auto;
   padding: 0 1rem 4rem;
@@ -41,4 +41,3 @@
   background-color: var(--color-primary-hover);
   color: var(--color-text-dark);
 }
-

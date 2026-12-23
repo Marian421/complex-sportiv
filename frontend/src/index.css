@@ -5,21 +5,25 @@
   --color-text-dark: #e0e0e0;
   --color-primary: #157a21;
   --color-primary-hover: #0f5c19;
-  --color-cancel-hover: #e0e0e0;   
-  --color-delete: #b00020; 
+  --color-cancel-hover: #e0e0e0;
+  --color-delete: #b00020;
   --color-error: #e63946;
 
-  --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  --font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
   --font-size-base: 16px;
   --border-radius: 6px;
   --transition-speed: 0.3s;
 }
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
-html, body, #root {
+html,
+body,
+#root {
   height: 100%;
   width: 100%;
   margin: 0;
@@ -33,7 +37,6 @@ html, body, #root {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
-
 
 .react-calendar {
   background-color: white;
@@ -92,12 +95,12 @@ button {
 }
 
 button[type="button"]:hover {
-  background-color: #e0e0e0; 
-  color: #157a21;            
+  background-color: #e0e0e0;
+  color: #157a21;
 }
 
 button.delete:hover {
-  background-color: #d9534f; 
+  background-color: #d9534f;
   color: white;
   border-color: #d9534f;
 }
@@ -108,7 +111,9 @@ button:focus {
   outline: none;
 }
 
-input, select, textarea {
+input,
+select,
+textarea {
   font-family: inherit;
   font-size: 1rem;
   padding: 0.5em 0.75em;

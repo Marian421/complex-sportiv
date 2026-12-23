@@ -4,12 +4,13 @@ import dayjs from "dayjs";
 
 const useFieldAndDateManager = () => {
   const [fieldId, setFieldId] = useState("");
-  const [selectedDate, setSelectedDate] = useState(dayjs().format("YYYY-MM-DD"));
+  const [selectedDate, setSelectedDate] = useState(
+    dayjs().format("YYYY-MM-DD"),
+  );
   const [selectedSlot, setSelectedSlot] = useState("");
   const [slots, setSlots] = useState([]);
   const [fields, setFields] = useState([]);
 
-  
   useEffect(() => {
     const handleFetch = async () => {
       try {
@@ -21,7 +22,7 @@ const useFieldAndDateManager = () => {
         console.error(error);
       }
     };
-    
+
     handleFetch();
   }, []);
 
@@ -52,7 +53,7 @@ const useFieldAndDateManager = () => {
     setSelectedSlot,
     fields,
     slots,
-    fetchTimeSlots
+    fetchTimeSlots,
   };
 };
 

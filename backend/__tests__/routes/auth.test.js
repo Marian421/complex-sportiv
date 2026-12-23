@@ -25,18 +25,16 @@ describe("Auth Routes", () => {
 
   describe("POST /auth/register", () => {
     it("should register a new user", async () => {
-      pool.query
-        .mockResolvedValueOnce({ rowCount: 0 })
-        .mockResolvedValueOnce({
-          rows: [
-            {
-              id: 1,
-              name: "John Doe",
-              email: "john@example.com",
-              password: "hashedPassword",
-            },
-          ],
-        });
+      pool.query.mockResolvedValueOnce({ rowCount: 0 }).mockResolvedValueOnce({
+        rows: [
+          {
+            id: 1,
+            name: "John Doe",
+            email: "john@example.com",
+            password: "hashedPassword",
+          },
+        ],
+      });
 
       bcrypt.hash.mockResolvedValueOnce("hashedPassword");
 

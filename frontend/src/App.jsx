@@ -13,46 +13,44 @@ const router = createBrowserRouter([
   {
     path: "/",
     element: <HomePage />,
-    errorElement: <NotFoundPage />
+    errorElement: <NotFoundPage />,
   },
   {
-    path: '/login',
-    element: <AuthForm formType={'login'} />
+    path: "/login",
+    element: <AuthForm formType={"login"} />,
   },
   {
-    path: '/register',
-    element: <AuthForm formType={'register'} />
+    path: "/register",
+    element: <AuthForm formType={"register"} />,
   },
   {
-    path: '/reset/new-password',
-    element: <ResetPasswordPage />
+    path: "/reset/new-password",
+    element: <ResetPasswordPage />,
   },
   {
-    path: '/fields',
-    element: <FieldPage />
+    path: "/fields",
+    element: <FieldPage />,
   },
   {
-    path: '/reset/forgot-password',
-    element: <ForgotPasswordPage />
-  }, 
-  {
-    path:'/fields/:fieldId',
-    element: <FieldDetails />
-  }, 
-  {
-    path: '/profile',
-    element: <ProfilePage />
+    path: "/reset/forgot-password",
+    element: <ForgotPasswordPage />,
   },
   {
-    path: '/dashboard',
-    element: <DashBoard />
-  }
+    path: "/fields/:fieldId",
+    element: <FieldDetails />,
+  },
+  {
+    path: "/profile",
+    element: <ProfilePage />,
+  },
+  {
+    path: "/dashboard",
+    element: <DashBoard />,
+  },
 ]);
 
 const App = () => {
-  return (
-    <RouterProvider router={router}/> 
-  );
+  return <RouterProvider router={router} />;
 };
 
 export default App;

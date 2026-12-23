@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { fetchFields } from "../../services/api";
 import FieldCard from "../../components/FieldCard";
 import Navbar from "../../components/Navbar";
-import styles from "./FieldPage.module.css"
-
+import styles from "./FieldPage.module.css";
 
 const FieldPage = () => {
   const [fields, setFields] = useState([]);
@@ -15,18 +14,18 @@ const FieldPage = () => {
         const data = await response.json();
         setFields(data);
       } catch (error) {
-        console.error(error);  
+        console.error(error);
       }
-    }
+    };
 
-    handleFetch()
+    handleFetch();
   }, []);
 
   return (
-    <div className={ styles.container }>
+    <div className={styles.container}>
       <Navbar />
       <h2>Available Fields</h2>
-      <div className={ styles.fieldsContainer }>
+      <div className={styles.fieldsContainer}>
         {fields.map((field) => (
           <FieldCard key={field.id} field={field} />
         ))}

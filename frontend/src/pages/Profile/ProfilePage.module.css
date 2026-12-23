@@ -1,6 +1,6 @@
 .profileContainer {
-    display: flex;
-    height: 100vh;
+  display: flex;
+  height: 100vh;
 }
 
 .header {
@@ -21,7 +21,7 @@
 }
 
 .header span {
-    display: inline-block;
+  display: inline-block;
 }
 
 .goBack {
@@ -45,7 +45,7 @@
 .main {
   flex-grow: 1;
   padding: 1.5rem;
-  margin-top: 60px; 
+  margin-top: 60px;
   overflow-y: auto;
 }
 
@@ -59,7 +59,9 @@
   color: #157a21;
   border-radius: 6px;
   cursor: pointer;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
 }
 
 .sidebar button:hover {

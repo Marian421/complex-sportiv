@@ -12,14 +12,15 @@ const HomePage = () => {
       <header className={styles.hero}>
         <h1>Book Your Football Pitch Easily</h1>
         <p>Quick & simple booking for your next game</p>
-        <button className={styles.primaryBtn} onClick={() => navigate("/fields")}>
+        <button
+          className={styles.primaryBtn}
+          onClick={() => navigate("/fields")}
+        >
           See Fields
         </button>
       </header>
     </div>
   );
-
 };
 
 export default HomePage;
-

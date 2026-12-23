@@ -1,5 +1,13 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "feat/system-design": false
+    }
+  },
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }

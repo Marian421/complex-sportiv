@@ -15,16 +15,16 @@ const ResetPasswordPage = () => {
     try {
       const verifyCode = async () => {
         await verifyResetCode(code);
-        
+
         setIsValid(true);
-      }
+      };
       if (code) {
         verifyCode();
       } else {
         setIsValid(false);
       }
     } catch (error) {
-      console.error(error.message)
+      console.error(error.message);
     }
   }, [code]);
 
@@ -38,7 +38,6 @@ const ResetPasswordPage = () => {
       await resetPassword(newPassword);
 
       setSuccess(true);
-      
     } catch (error) {
       console.error(error.message);
     }

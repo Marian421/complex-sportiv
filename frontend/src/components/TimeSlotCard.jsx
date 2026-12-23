@@ -1,4 +1,4 @@
-import styles from "./styles/TimeSlotCard.module.css"
+import styles from "./styles/TimeSlotCard.module.css";
 import dayjs from "dayjs";
 
 const TimeSlotCard = ({ timeSlotDetails, onBook, selectedDate }) => {
@@ -22,13 +22,11 @@ const TimeSlotCard = ({ timeSlotDetails, onBook, selectedDate }) => {
   const isDisabled = timeSlotDetails.isbooked || (isToday && hasSlotStarted());
 
   return (
-    <div className={ styles.timeSlotCard }>
-        <h2>{ timeSlotDetails.slot_name }</h2>
-        <button 
-        onClick={() => onBook(timeSlotDetails)}
-        disabled={isDisabled}>
+    <div className={styles.timeSlotCard}>
+      <h2>{timeSlotDetails.slot_name}</h2>
+      <button onClick={() => onBook(timeSlotDetails)} disabled={isDisabled}>
         {isDisabled ? "Unavailable" : "Book"}
-        </button>
+      </button>
     </div>
   );
 };
