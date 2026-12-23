@@ -41,21 +41,25 @@ exports.findByUser = async (userId) => {
      FROM reservations r
      JOIN fields f ON r.field_id = f.id
      LEFT JOIN payments p ON p.reservation_id = r.id
-     WHERE r.user_id = $1 AND (${active("r")} OR r.status = 'cancelled')
+     WHERE r.user_id = $1 AND (${active("r")} OR r.status = 'cancelled'
+       OR p.status IN ('refund_due', 'refunded'))
      ORDER BY lower(r.during) DESC`,
     [userId],
   );
   return rows;
 };
 
+// What the emails need. No email address when it was a guest or the account is
+// gone: then there is nobody to write to.
 exports.findForEmail = async (id) => {
   const { rows } = await pool.query(
-    `SELECT u.email, f.name AS field_name, f.timezone,
+    `SELECT CASE WHEN u.deleted_at IS NULL THEN u.email END AS email,
+            r.status, r.price, f.name AS field_name, f.timezone,
             lower(r.during) AS starts_at, upper(r.during) AS ends_at
      FROM reservations r
      JOIN fields f ON f.id = r.field_id
      LEFT JOIN users u ON u.id = r.user_id
-     WHERE r.id = $1 AND r.status = 'confirmed'`,
+     WHERE r.id = $1`,
     [id],
   );
   return rows[0];
@@ -80,6 +84,8 @@ exports.confirm = async (db, id) => {
   const { rowCount } = await db.query(
     `UPDATE reservations r SET status = 'confirmed', hold_expires_at = NULL
      WHERE id = $1 AND status IN ('held', 'expired') AND lower(during) > now()
+       AND EXISTS (SELECT 1 FROM fields f
+                   WHERE f.id = r.field_id AND f.deleted_at IS NULL)
        AND NOT EXISTS (
          SELECT 1 FROM reservations other
          WHERE other.id <> r.id AND other.field_id = r.field_id

@@ -88,3 +88,27 @@ test("jobs survive Redis losing everything", async () => {
   await stop();
   expect(outbox).toHaveLength(1);
 });
+
+test("a reset link still arrives when the first attempt to send it fails", async () => {
+  const { createUser } = require("../helpers/testApp");
+  const sendEmail = require("../../emails/sendEmail");
+  const { email } = await createUser("ana");
+  await pool.query(
+    "INSERT INTO outbox (type, payload) VALUES ('password-reset', $1)",
+    [JSON.stringify({ email })],
+  );
+  const realPush = sendEmail.outbox.push;
+  let first = true;
+  sendEmail.outbox.push = function (...args) {
+    if (first) {
+      first = false;
+      throw new Error("mail server down");
+    }
+    return realPush.apply(this, args);
+  };
+  const stop = startWorker(fast);
+  await until(async () => (await row()).done_at);
+  await stop();
+  delete sendEmail.outbox.push;
+  expect(outbox).toHaveLength(1);
+});

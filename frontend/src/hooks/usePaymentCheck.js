@@ -22,7 +22,7 @@ const usePaymentCheck = (reservationId, loadReservations) => {
         const status = reservations.find(
           (item) => String(item.id) === reservationId,
         )?.status;
-        const answered = status === "confirmed" || status === "cancelled";
+        const answered = ["confirmed", "cancelled", "expired"].includes(status);
         if (answered || Date.now() >= deadline) break;
         await new Promise((resolve) => setTimeout(resolve, 1000));
       }

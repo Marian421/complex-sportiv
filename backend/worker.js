@@ -13,6 +13,8 @@ const log = require("./observability/log");
 const metrics = require("./observability/metrics");
 const jobs = require("./services/jobs");
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms).unref());
+
 const ATTEMPTS = 8; // waits 2, 4, 8 ... seconds: gives up after ~4 minutes
 
 const startWorker = ({ backoff = 2000, pollEvery = 500 } = {}) => {
@@ -56,7 +58,7 @@ const startWorker = ({ backoff = 2000, pollEvery = 500 } = {}) => {
     withTransaction(async (db) => {
       const ids = await outbox.takeBatch(db);
       if (!ids.length) return;
-      await queue.addBulk(
+      const added = queue.addBulk(
         ids.map((id) => ({
           name: "outbox",
           data: { id },
@@ -69,6 +71,11 @@ const startWorker = ({ backoff = 2000, pollEvery = 500 } = {}) => {
           },
         })),
       );
+      // While Redis is down this would wait, with our transaction open
+      await Promise.race([
+        added,
+        sleep(2000).then(() => Promise.reject(new Error("Redis is slow"))),
+      ]);
       await outbox.markEnqueued(db, ids);
     });
 

@@ -72,6 +72,9 @@ const ReservationsHistory = () => {
       {!checkingPayment && paidStatus === "confirmed" && (
         <SuccessMessage message="Payment received. Your booking is confirmed." />
       )}
+      {!checkingPayment && paidStatus === "expired" && (
+        <ErrorMessage message="Your payment came after the hold ran out. You get your money back." />
+      )}
       {/* no status: the hold ran out before any payment arrived */}
       {paidId &&
         !checkingPayment &&

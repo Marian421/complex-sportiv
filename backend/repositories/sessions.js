@@ -12,19 +12,12 @@ exports.create = async (tokenHash, { id, password }) => {
   return rowCount === 1;
 };
 
-exports.hashesOf = async (userId) => {
-  const { rows } = await pool.query(
-    "SELECT token_hash FROM sessions WHERE user_id = $1",
-    [userId],
-  );
-  return rows.map((row) => row.token_hash);
-};
-
 exports.findUser = async (tokenHash) => {
   const { rows } = await pool.query(
     `SELECT u.id AS "userId", u.email, u.role
      FROM sessions s JOIN users u ON u.id = s.user_id
-     WHERE s.token_hash = $1 AND s.expires_at > now()`,
+     WHERE s.token_hash = $1 AND s.expires_at > now()
+       AND u.deleted_at IS NULL`,
     [tokenHash],
   );
   return rows[0];

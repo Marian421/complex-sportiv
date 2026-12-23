@@ -25,8 +25,14 @@ const listen = () => {
   });
   subscriber.on("error", () => {}); // the main connection already logs it
   subscriber.on("message", (_, fieldId) => tell(viewers.get(fieldId)));
-  // News sent while we were disconnected is lost. Let everyone look again.
-  subscriber.on("ready", () => viewers.forEach(tell));
+  // News sent while we were disconnected is lost, and so were the cache
+  // updates. So treat every field that someone is watching as changed.
+  subscriber.on("ready", async () => {
+    for (const fieldId of [...viewers.keys()]) {
+      await invalidate(`field:${fieldId}`);
+      tell(viewers.get(fieldId));
+    }
+  });
   subscriber.subscribe(CHANNEL).catch(() => {});
 };
 

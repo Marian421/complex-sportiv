@@ -6,6 +6,7 @@ const AppError = require("../errors");
 const fields = require("../repositories/fields");
 const outbox = require("../repositories/outbox");
 const payments = require("../repositories/payments");
+const users = require("../repositories/users");
 const reservations = require("../repositories/reservations");
 const calendar = require("./calendar");
 const paymentProvider = require("./paymentProvider");
@@ -67,12 +68,14 @@ exports.handleEvent = async (event) => {
     if (!(await payments.rememberEvent(db, event.id))) return;
 
     const { reservation_id: reservationId, field_id: fieldId } = payment;
+    const customerExists = await users.lock(db, payment.user_id);
     await fields.lockCalendar(db, fieldId);
+    // First the money. If it was counted before, there's nothing left to do.
+    if (!(await payments.move(db, reservationId, "pending", "paid"))) return;
+
     // Normally the hold is still there. If the money comes late, the booking
     // is still saved when nobody else took the time. Otherwise: give it back.
-    const confirmed = await reservations.confirm(db, reservationId);
-    if (!(await payments.move(db, reservationId, "pending", "paid"))) return;
-    if (confirmed) {
+    if (customerExists && (await reservations.confirm(db, reservationId))) {
       await outbox.add(db, "booking-confirmed", { reservationId });
     } else {
       await payments.move(db, reservationId, "paid", "refund_due");

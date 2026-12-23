@@ -17,7 +17,8 @@ const ReservationCard = ({
   const reservationDate = formatDate(reservation.starts_at, timezone);
   const isHeld = status === "held";
   const refund =
-    status === "cancelled" && REFUND_LABELS[reservation.payment_status];
+    ["cancelled", "expired"].includes(status) &&
+    REFUND_LABELS[reservation.payment_status];
   const showCancelButton =
     isHeld ||
     (status === "confirmed" && isUpcomingReservation(reservation.starts_at));

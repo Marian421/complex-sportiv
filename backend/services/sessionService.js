@@ -47,11 +47,3 @@ exports.end = async (token) => {
 };
 
 exports.endAllOf = async (userId) => revoke(await sessions.removeAllOf(userId));
-
-// Runs a delete that takes the sessions along with it.
-exports.endAllWith = async (userId, remove) => {
-  const hashes = await sessions.hashesOf(userId);
-  const removed = await remove();
-  if (removed) await revoke(hashes);
-  return removed;
-};

@@ -3,6 +3,7 @@ const config = require("../config");
 const { UNIQUE_VIOLATION } = require("../utils/pgErrors");
 const AppError = require("../errors");
 const pool = require("../db");
+const { withTransaction } = require("../db");
 const outbox = require("../repositories/outbox");
 const users = require("../repositories/users");
 const passwordResets = require("../repositories/passwordResets");
@@ -62,13 +63,19 @@ exports.getProfile = async (userId) => {
 };
 
 exports.deleteAccount = async (userId) => {
-  const removed = await sessionService.endAllWith(userId, () =>
-    users.remove(userId),
-  );
-  if (!removed) {
-    throw new AppError(
-      409,
-      "Cancel your upcoming bookings and wait for refunds first",
-    );
-  }
+  await withTransaction(async (db) => {
+    // First the lock, then the question. In one statement, the answer could
+    // miss a booking that was being saved while we waited for the lock.
+    if (!(await users.lock(db, userId))) {
+      throw new AppError(404, "User not found");
+    }
+    if (await users.hasOpenBusiness(db, userId)) {
+      throw new AppError(
+        409,
+        "Cancel your upcoming bookings and wait for refunds first",
+      );
+    }
+    await users.anonymise(db, userId);
+  });
+  await sessionService.endAllOf(userId);
 };

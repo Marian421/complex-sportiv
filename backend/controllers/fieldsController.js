@@ -21,6 +21,7 @@ exports.events = (req, res) => {
   res.set({
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-cache",
+    Connection: "close", // not reusable afterwards, or shutdown waits for it
     "X-Accel-Buffering": "no", // Nginx: pass every line on immediately
   });
   res.flushHeaders();

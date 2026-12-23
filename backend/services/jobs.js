@@ -13,6 +13,7 @@ const passwordResets = require("../repositories/passwordResets");
 const reservations = require("../repositories/reservations");
 const sha256 = require("../utils/sha256");
 const formatPeriod = require("../utils/formatPeriod");
+const sendRefundEmail = require("../emails/sendRefundEmail");
 const sendResetEmail = require("../emails/sendResetEmail");
 const sendReservationConfirmation = require("../emails/sendReservationEmail");
 
@@ -23,7 +24,7 @@ const tracer = trace.getTracer("jobs");
 const handlers = {
   "booking-confirmed": async ({ reservationId }) => {
     const r = await reservations.findForEmail(reservationId);
-    if (!r?.email) return; // cancelled in the meantime
+    if (!r?.email || r.status !== "confirmed") return; // cancelled in the meantime
     const period = formatPeriod(r.starts_at, r.ends_at, r.timezone);
     await sendReservationConfirmation(r.email, r.field_name, period);
   },
@@ -31,14 +32,18 @@ const handlers = {
   refund: async ({ paymentId, reservationId }) => {
     await paymentProvider.refund(paymentId); // asking twice is harmless
     await payments.move(pool, reservationId, "refund_due", "refunded");
+    const r = await reservations.findForEmail(reservationId);
+    if (!r?.email) return;
+    const period = formatPeriod(r.starts_at, r.ends_at, r.timezone);
+    await sendRefundEmail(r.email, r.field_name, period, r.price);
   },
 
   // The secret code is made here, so it's never stored anywhere readable.
-  "password-reset": async ({ email }) => {
+  "password-reset": async ({ email }, jobId) => {
     const user = await users.findByEmail(email);
-    if (!user || (await passwordResets.askedRecently(user.id))) return;
+    if (!user || (await passwordResets.askedRecently(user.id, jobId))) return;
     const code = crypto.randomBytes(32).toString("hex");
-    await passwordResets.create(user.id, sha256(code));
+    await passwordResets.create(user.id, sha256(code), jobId);
     await sendResetEmail(
       email,
       `${config.clientUrl}/reset/new-password?code=${code}`,
@@ -60,7 +65,7 @@ exports.perform = async (id) => {
         try {
           if (!handlers[job.type])
             throw new Error(`Unknown job type ${job.type}`);
-          await handlers[job.type](job.payload);
+          await handlers[job.type](job.payload, id);
           await outbox.markDone(id);
           jobs.inc({ type: job.type, result: "done" });
           log.info({ type: job.type }, "job done");

@@ -163,3 +163,58 @@ test("an account with upcoming bookings can't be deleted", async () => {
   await ana.delete(`/reservations/${body.id}`);
   expect((await ana.delete("/auth/delete-account")).status).toBe(200);
 });
+
+test("money that arrives after the account was deleted is given back", async () => {
+  const ana = await loginAs("ana");
+  const { body } = await hold(ana, await createField());
+  await ana.delete(`/reservations/${body.id}`);
+  expect((await ana.delete("/auth/delete-account")).status).toBe(200);
+  await pay(body.id);
+  await runJobs();
+  expect(await statusOf(body.id)).toEqual(["cancelled", "refunded"]);
+  expect(outbox).toHaveLength(0); // nobody left to write to
+  const { rows } = await pool.query("SELECT name, email FROM users");
+  expect(JSON.stringify(rows)).not.toContain("ana");
+});
+
+test("deleting the account while booking: one of the two wins, never both", async () => {
+  for (let round = 0; round < 8; round++) {
+    const ana = await loginAs(`ana${round}`);
+    const body = await booking(await createField(`Teren ${round}`));
+    const [booked, deleted] = await Promise.all([
+      ana.post("/reservations").send(body),
+      ana.delete("/auth/delete-account"),
+    ]);
+    expect([
+      [201, 409],
+      [401, 200],
+    ]).toContainEqual([booked.status, deleted.status]);
+  }
+});
+
+test("late money for a field that was removed is given back", async () => {
+  const [ana, admin] = [await loginAs("ana"), await loginAs("admin", "admin")];
+  const field = await createField();
+  const { body } = await hold(ana, field);
+  await letHoldRunOut(body.id);
+  await reservationService.expireHolds();
+  expect((await admin.delete(`/admin/fields/${field.id}`)).status).toBe(200);
+  await pay(body.id);
+  expect(await statusOf(body.id)).toEqual(["expired", "refund_due"]);
+});
+
+test("a second 'paid' event can't bring a refunded booking back", async () => {
+  const [ana, bogdan] = [await loginAs("ana"), await loginAs("bogdan")];
+  const field = await createField();
+  const { body } = await hold(ana, field);
+  await letHoldRunOut(body.id);
+  const other = (await hold(bogdan, field)).body;
+  await pay(body.id);
+  await runJobs();
+  await bogdan.delete(`/reservations/${other.id}`); // the time is free again
+  await pay(body.id); // new event id, same payment
+  expect(await statusOf(body.id)).toEqual(["expired", "refunded"]);
+  const [mine] = (await ana.get("/reservations")).body;
+  expect(mine.payment_status).toBe("refunded"); // Ana can see what happened
+  expect(outbox.at(-1).subject).toBe("Your money is on its way back");
+});

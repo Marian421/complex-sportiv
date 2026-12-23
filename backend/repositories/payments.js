@@ -23,7 +23,7 @@ exports.findPayable = async (reservationId, userId) => {
 
 exports.find = async (id) => {
   const { rows } = await pool.query(
-    `SELECT p.*, r.field_id FROM payments p
+    `SELECT p.*, r.field_id, r.user_id FROM payments p
      JOIN reservations r ON r.id = p.reservation_id WHERE p.id = $1`,
     [id],
   );
