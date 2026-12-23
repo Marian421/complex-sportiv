@@ -19,7 +19,9 @@ const observe = (req, res, next) => {
     res.on("close", () => {
       // The pattern (/reservations/:id), not the URL: one label per booking
       // would create endless time series in Prometheus.
-      const route = req.route ? req.baseUrl + req.route.path : "unknown";
+      const route = req.route
+        ? (req.mountedAt ?? "") + req.route.path
+        : "unknown";
       if (route.endsWith("/events")) return; // stays open for minutes
       const seconds = Number(process.hrtime.bigint() - started) / 1e9;
       const labels = { method: req.method, route, status: res.statusCode };

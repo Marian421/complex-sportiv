@@ -23,6 +23,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata: { name: api }
 spec:
+  replicas: 1 # each copy would have its own images: see the emptyDir below
   template:
     spec:
       volumes:

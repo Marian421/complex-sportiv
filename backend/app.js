@@ -1,4 +1,6 @@
+const fs = require("fs");
 const os = require("os");
+const path = require("path");
 const express = require("express");
 const helmet = require("helmet");
 const cors = require("cors");
@@ -42,19 +44,36 @@ app.use("/uploads", express.static(config.images.dir));
 // or one slow database would restart every copy at the same time.
 app.get("/healthz", (req, res) => res.json({ status: "ok" }));
 
+// The newest migration this version of the code knows about
+const newestMigration = path.parse(
+  fs.readdirSync(path.join(__dirname, "migrations")).sort().at(-1),
+).name;
+
 // Ready? A "no" means: send visitors to another copy for now.
 // Redis isn't checked, because we work without it.
 app.get("/readyz", async (req, res) => {
   if (lifecycle.stopping) return res.status(503).json({ status: "stopping" });
-  await pool.query("SELECT 1");
+  // New code on an old schema fails, so a new copy waits for the migration.
+  // Old copies keep working meanwhile: the migration they need is there.
+  const { rowCount } = await pool.query(
+    "SELECT 1 FROM pgmigrations WHERE name = $1",
+    [newestMigration],
+  );
+  if (!rowCount) return res.status(503).json({ status: "schema is behind" });
   res.json({ status: "ready" });
 });
 
 app.use(checkOrigin);
-app.use("/auth", auth);
-app.use("/fields", fields);
-app.use("/reservations", reservations);
-app.use("/admin", admin);
+// Express forgets which router it was in when something throws. Remember it,
+// or failed requests would be measured as "/:id" instead of "/reservations/:id".
+const remember = (req, res, next) => {
+  req.mountedAt = req.baseUrl;
+  next();
+};
+app.use("/auth", remember, auth);
+app.use("/fields", remember, fields);
+app.use("/reservations", remember, reservations);
+app.use("/admin", remember, admin);
 
 app.use((req, res) => res.status(404).json({ message: "Not found" }));
 app.use(errorHandler);

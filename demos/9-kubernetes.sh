@@ -24,11 +24,13 @@ sort "$answers" | uniq -c
 
 echo
 echo "Delete the database pod: is the data still there?"
-count() { k exec postgres-0 -- psql -U app -d complex_sportiv -tAc 'SELECT count(*) FROM reservations'; }
-echo "  bookings before: $(count)"
+count() { k exec postgres-0 -- psql -U app -d complex_sportiv -tAc 'SELECT (SELECT count(*) FROM users) + (SELECT count(*) FROM reservations)'; }
+before=$(count)
+echo "  people and bookings before: $before"
 k delete pod postgres-0 >/dev/null
 k wait --for=condition=ready pod/postgres-0 --timeout=60s >/dev/null
-echo "  bookings after:  $(count)"
+echo "  people and bookings after:  $(count)"
+[ "$before" -gt 0 ] || echo "  (empty before too: this proves nothing)"
 
 echo
 echo "Can the web pod reach the database directly?"

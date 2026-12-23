@@ -82,6 +82,6 @@ kind: PodDisruptionBudget
 metadata:
   name: api
 spec:
-  minAvailable: 1
+  maxUnavailable: 1 # not minAvailable: with one copy that would block "kubectl drain"
   selector:
     matchLabels: { app: api }

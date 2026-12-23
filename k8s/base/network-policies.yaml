@@ -39,7 +39,9 @@ spec:
         - podSelector: { matchLabels: { app: payment-provider } }
       ports: [{ port: 5000 }]
 ---
-# Metrics are read by Prometheus on monitor01, outside the cluster
+# Metrics: only for a namespace called "monitoring". Prometheus on monitor01 is
+# outside the cluster and can't reach pod addresses. Module 7, S11 decides how
+# it gets in: an agent in that namespace, or a NodePort limited to its address.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -48,7 +50,10 @@ spec:
   podSelector:
     matchExpressions: [{ key: app, operator: In, values: [api, worker] }]
   ingress:
-    - ports: [{ port: 9100 }]
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+      ports: [{ port: 9100 }]
 ---
 # What people open in a browser
 apiVersion: networking.k8s.io/v1

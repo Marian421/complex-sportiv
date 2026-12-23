@@ -2,6 +2,7 @@ const http = require("http");
 const client = require("prom-client");
 const config = require("../config");
 const pool = require("../db");
+const log = require("./log");
 
 client.collectDefaultMetrics(); // memory, CPU, event loop delay
 
@@ -64,5 +65,10 @@ exports.serve = () =>
         res.writeHead(500).end(); // for example: Postgres is down
       }
     })
+    // For example: API and worker both started by hand on one machine.
+    // Missing metrics are no reason to stop working.
+    .on("error", (error) =>
+      log.warn({ error: error.message }, "no metrics: set METRICS_PORT"),
+    )
     .listen(config.metricsPort)
     .unref();

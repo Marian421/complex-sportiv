@@ -77,3 +77,26 @@ test("while stopping: alive but not ready", async () => {
   expect((await request(app).get("/healthz")).status).toBe(200);
   lifecycle.stopping = false;
 });
+
+test("a copy isn't ready until the schema is as new as its code", async () => {
+  const pool = require("../../db");
+  const { rows } = await pool.query(
+    "DELETE FROM pgmigrations WHERE id = (SELECT max(id) FROM pgmigrations) RETURNING *",
+  );
+  const behind = await request(app).get("/readyz");
+  await pool.query(
+    "INSERT INTO pgmigrations (id, name, run_on) VALUES ($1, $2, $3)",
+    [rows[0].id, rows[0].name, rows[0].run_on],
+  );
+  expect(behind.status).toBe(503);
+  expect((await request(app).get("/readyz")).status).toBe(200);
+});
+
+test("failed requests are measured under their full route", async () => {
+  const { httpDuration } = require("../../observability/metrics");
+  await request(app).get("/auth/me"); // 401: not logged in
+  const { values } = await httpDuration.get();
+  const failed = values.filter((v) => v.labels.status === 401);
+  expect(failed.map((v) => v.labels.route)).toContain("/auth/me");
+  expect(failed.map((v) => v.labels.route)).not.toContain("/me");
+});

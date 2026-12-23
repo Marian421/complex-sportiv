@@ -27,8 +27,25 @@ Open http://localhost:3000. Emails: http://localhost:8025. Then try
 This overlay has no permanent storage yet and its Ingress needs a controller.
 Both files say what to change when those exist.
 
+## Deploying a new version
+
+```bash
+kubectl -n complex-sportiv delete job migrate --ignore-not-found
+kubectl apply -k k8s/overlays/lab   # or kind
+```
+
+A Job can't be changed after it was created, so the old one has to go first.
+Otherwise `apply` fails on it, or silently skips new migrations. New API pods
+stay "not ready" until the migration is done, and the old ones keep answering.
+
+With an unchanged image tag such as `:local`, also run
+`kubectl -n complex-sportiv rollout restart deploy`.
+
 ## Good to know
 
+- Without permanent storage (lab, before S10), a new Postgres pod starts empty.
+  Run the two commands above to create the tables again. The lab also runs one
+  API pod until then, because uploaded images aren't shared between pods.
 - The `migrate` Job retries until Postgres is up. Until it finishes, the worker
   logs `relation "outbox" does not exist`. That's expected and stops by itself.
 - Measured on kind, idle: about 220 MB for all pods together. Requests add up

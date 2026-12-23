@@ -1,5 +1,5 @@
-# Runs once per deploy and retries until Postgres is up. Kubernetes removes it
-# ten minutes later, so the next deploy can create it again.
+# Runs once per deploy and retries until Postgres is up. A Job can't be changed,
+# so delete the old one before every deploy: see k8s/README.md.
 apiVersion: batch/v1
 kind: Job
 metadata:

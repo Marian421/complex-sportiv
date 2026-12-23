@@ -47,7 +47,10 @@ services:
   # Runs once and exits. The API waits until the schema is ready.
   migrate:
     <<: *api
-    command: sh -c "npm run migrate && npm run seed"
+    # root, only here: volumes made by older versions belong to root
+    user: root
+    command: sh -c "chown -R node:node uploads && npm run migrate && npm run seed"
+    volumes: [uploads:/app/uploads]
     depends_on:
       postgres: { condition: service_healthy }
 
