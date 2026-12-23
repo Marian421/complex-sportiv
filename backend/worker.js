@@ -6,6 +6,7 @@ const pool = require("./db");
 const { withTransaction } = require("./db");
 const outbox = require("./repositories/outbox");
 const housekeeping = require("./repositories/housekeeping");
+const reservationService = require("./services/reservationService");
 const jobs = require("./services/jobs");
 
 const ATTEMPTS = 8; // waits 2, 4, 8 ... seconds: gives up after ~4 minutes
@@ -82,6 +83,7 @@ const startWorker = ({ backoff = 2000, pollEvery = 500 } = {}) => {
     tick();
   };
   every(pollEvery, relay);
+  every(5000, reservationService.expireHolds);
   every(60 * 60 * 1000, housekeeping.removeOldRows);
 
   return async () => {

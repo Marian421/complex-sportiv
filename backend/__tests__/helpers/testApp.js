@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const { once } = require("events");
 const bcrypt = require("bcrypt");
 const request = require("supertest");
@@ -10,7 +11,7 @@ const { outbox } = require("../../emails/sendEmail");
 
 const resetData = async () => {
   await pool.query(
-    "TRUNCATE users, fields, reservations, reset_password, outbox RESTART IDENTITY CASCADE",
+    "TRUNCATE users, fields, reservations, reset_password, webhook_events, outbox RESTART IDENTITY CASCADE",
   );
   if (redis.status !== "ready") await once(redis, "ready");
   await redis.flushdb();
@@ -81,6 +82,37 @@ const booking = async (field, time = "18:00", minutes = 90, days = 2) => ({
   minutes,
 });
 
+// What the payment company sends us when someone has paid.
+const sendWebhook = (event, secret = "test-secret", age = 0) => {
+  const body = JSON.stringify(event);
+  const time = Math.floor(Date.now() / 1000) - age;
+  const mac = crypto
+    .createHmac("sha256", secret)
+    .update(`${time}.${body}`)
+    .digest("hex");
+  return request(app)
+    .post("/webhooks/payments")
+    .set("Content-Type", "application/json")
+    .set("Payment-Signature", `t=${time},v1=${mac}`)
+    .send(body);
+};
+
+const paidEvent = async (reservationId) => {
+  const { rows } = await pool.query(
+    "SELECT id, amount FROM payments WHERE reservation_id = $1",
+    [reservationId],
+  );
+  return {
+    id: `evt_${crypto.randomUUID()}`,
+    type: "payment.paid",
+    paymentId: rows[0].id,
+    amount: rows[0].amount,
+  };
+};
+
+const pay = async (reservationId) =>
+  sendWebhook(await paidEvent(reservationId));
+
 // What the worker would do, without the queue in between.
 const runJobs = async () => {
   for (const { id } of await outboxTable.allWaiting()) await jobs.perform(id);
@@ -95,6 +127,9 @@ module.exports = {
   redis,
   closeAll,
   runJobs,
+  sendWebhook,
+  paidEvent,
+  pay,
   app,
   pool,
   outbox,

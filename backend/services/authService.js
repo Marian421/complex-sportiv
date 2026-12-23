@@ -31,7 +31,9 @@ exports.login = async ({ email, password }) => {
   // One message for both cases: otherwise anyone can test which emails exist.
   if (!user || !matches) throw new AppError(401, "Wrong email or password");
 
-  return sessionService.start(user.id);
+  const token = await sessionService.start(user);
+  if (!token) throw new AppError(401, "Wrong email or password");
+  return token;
 };
 
 // Saves a job, whether or not the account exists. So the answer is the same,
@@ -48,6 +50,7 @@ exports.resetPassword = async ({ code, newPassword }) => {
   const userId = await passwordResets.consume(sha256(code));
   if (!userId) throw new AppError(404, "Invalid or expired reset code.");
   await users.setPassword(userId, await bcrypt.hash(newPassword, HASH_ROUNDS));
+  await passwordResets.removeAllOf(userId);
   // Whoever knew the old password is logged out everywhere
   await sessionService.endAllOf(userId);
 };
@@ -59,6 +62,13 @@ exports.getProfile = async (userId) => {
 };
 
 exports.deleteAccount = async (userId) => {
-  await sessionService.endAllOf(userId);
-  if (!(await users.remove(userId))) throw new AppError(404, "User not found");
+  const removed = await sessionService.endAllWith(userId, () =>
+    users.remove(userId),
+  );
+  if (!removed) {
+    throw new AppError(
+      409,
+      "Cancel your upcoming bookings and wait for refunds first",
+    );
+  }
 };

@@ -2,6 +2,7 @@ const {
   app,
   closeAll,
   runJobs,
+  pay,
   pool,
   outbox,
   request,
@@ -28,11 +29,15 @@ const freeStarts = async (field, minutes, date = inDays(2)) => {
 test("a booking lands in my history with its total price, and by email", async () => {
   const ana = await loginAs("ana");
   const field = await createField();
-  expect((await book(ana, field, "18:00", 90)).status).toBe(201);
+  const { status, body } = await book(ana, field, "18:00", 90);
+  expect([status, body.status]).toEqual([201, "held"]);
+  await pay(body.id);
   const [mine] = (await ana.get("/reservations")).body;
   expect(mine).toMatchObject({
     field_name: "Teren 1",
     price: "150.00",
+    status: "confirmed",
+    payment_status: "paid",
     starts_at: await at(2, "18:00"),
     ends_at: await at(2, "19:30"),
   });
@@ -118,17 +123,35 @@ test("I can cancel my booking, but not someone else's", async () => {
   expect((await bogdan.delete(`/reservations/${id}`)).status).toBe(404);
   expect((await ana.get("/reservations")).body).toHaveLength(1);
   expect((await ana.delete(`/reservations/${id}`)).status).toBe(200);
-  expect((await ana.get("/reservations")).body).toEqual([]);
+  const [mine] = (await ana.get("/reservations")).body;
+  expect(mine.status).toBe("cancelled");
 });
 
 test("cancelling less than 30 minutes before the start is refused", async () => {
   const ana = await loginAs("ana");
   const field = await createField();
   const { rows } = await pool.query(
-    `INSERT INTO reservations (user_id, field_id, price, during)
-     VALUES ($1, $2, 1, tstzrange(now() + INTERVAL '20 minutes', now() + INTERVAL '80 minutes'))
+    `INSERT INTO reservations (user_id, field_id, price, status, during)
+     VALUES ($1, $2, 1, 'confirmed', tstzrange(now() + INTERVAL '20 minutes', now() + INTERVAL '80 minutes'))
      RETURNING id`,
     [ana.id, field.id],
   );
   expect((await ana.delete(`/reservations/${rows[0].id}`)).status).toBe(400);
+});
+
+test("the night the clocks change, every half hour is offered exactly once", async () => {
+  const field = await createField("Night", "00:00", "06:00");
+  const starts = async (date) => {
+    const res = await request(app).get(
+      `/fields/${field.id}/availability?date=${date}&minutes=60`,
+    );
+    return res.body.map((s) => s.starts_at);
+  };
+  const [spring, autumn] = [
+    await starts("2027-03-28"),
+    await starts("2026-10-25"),
+  ];
+  expect(new Set(spring).size).toBe(spring.length);
+  expect(spring).toHaveLength(9); // that night has 5 hours
+  expect(autumn).toHaveLength(13); // and this one 7
 });

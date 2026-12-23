@@ -40,6 +40,12 @@ module.exports = {
     smtpUrl: env.SMTP_URL || "smtp://localhost:1025",
     sendgridKey: env.SENDGRID_API_KEY,
   },
+  holdSeconds: Number(env.HOLD_SECONDS || 600),
+  payments: {
+    url: env.PAYMENT_PROVIDER_URL || "http://localhost:4000",
+    apiKey: isTest ? "test-key" : required("PAYMENT_API_KEY"),
+    webhookSecret: isTest ? "test-secret" : required("PAYMENT_WEBHOOK_SECRET"),
+  },
   images: {
     storage: isTest ? "local" : env.IMAGE_STORAGE || "cloudinary",
     dir: env.UPLOADS_DIR || `${__dirname}/uploads`,

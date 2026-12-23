@@ -22,18 +22,18 @@ const seed = async () => {
     );
   }
   for (const field of fields) {
+    // Hours only for a field we just made, so an admin's changes survive
     await pool.query(
-      `INSERT INTO fields (name, description, location, price_per_hour)
-       SELECT $1::text, $2, $3, $4
-       WHERE NOT EXISTS (SELECT 1 FROM fields WHERE name = $1::text)`,
+      `WITH added AS (
+         INSERT INTO fields (name, description, location, price_per_hour)
+         SELECT $1::text, $2, $3, $4
+         WHERE NOT EXISTS (SELECT 1 FROM fields WHERE name = $1::text)
+         RETURNING id)
+       INSERT INTO opening_hours
+       SELECT id, d, '10:00', '22:00' FROM added, generate_series(1, 7) d`,
       field,
     );
   }
-  await pool.query(
-    `INSERT INTO opening_hours
-     SELECT f.id, d, '10:00', '22:00' FROM fields f, generate_series(1, 7) d
-     ON CONFLICT DO NOTHING`,
-  );
   console.log("Seeded. Log in as ana@example.com / demo1234 (or admin@...)");
 };
 

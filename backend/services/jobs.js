@@ -1,5 +1,8 @@
 const crypto = require("crypto");
 const config = require("../config");
+const pool = require("../db");
+const payments = require("../repositories/payments");
+const paymentProvider = require("./paymentProvider");
 const outbox = require("../repositories/outbox");
 const users = require("../repositories/users");
 const passwordResets = require("../repositories/passwordResets");
@@ -19,10 +22,15 @@ const handlers = {
     await sendReservationConfirmation(r.email, r.field_name, period);
   },
 
+  refund: async ({ paymentId, reservationId }) => {
+    await paymentProvider.refund(paymentId); // asking twice is harmless
+    await payments.move(pool, reservationId, "refund_due", "refunded");
+  },
+
   // The secret code is made here, so it's never stored anywhere readable.
   "password-reset": async ({ email }) => {
     const user = await users.findByEmail(email);
-    if (!user) return;
+    if (!user || (await passwordResets.askedRecently(user.id))) return;
     const code = crypto.randomBytes(32).toString("hex");
     await passwordResets.create(user.id, sha256(code));
     await sendResetEmail(

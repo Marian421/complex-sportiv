@@ -1,12 +1,16 @@
+const config = require("../config");
+const pool = require("../db");
 const { withTransaction } = require("../db");
 const AppError = require("../errors");
 const fields = require("../repositories/fields");
 const outbox = require("../repositories/outbox");
+const payments = require("../repositories/payments");
+const users = require("../repositories/users");
 const reservations = require("../repositories/reservations");
 const { invalidate } = require("./cache");
 const { once } = require("./idempotency");
 const { EXCLUSION_VIOLATION } = require("../utils/pgErrors");
-const { MAX_DAYS_AHEAD } = require("../utils/bookingRules");
+const { MAX_DAYS_AHEAD, MAX_HOLDS } = require("../utils/bookingRules");
 
 // The rules every booking must pass, whoever makes it.
 const createReservation = async (db, booking) => {
@@ -27,12 +31,18 @@ const createReservation = async (db, booking) => {
     throw new AppError(400, "The field is closed at that time");
   }
 
+  // Holds that ran out still occupy the constraint until someone ends them
+  await reservations.expireHolds(db, fieldId);
+
   try {
-    return await reservations.create(db, {
+    const price = (field.price_per_hour * minutes) / 60;
+    const created = await reservations.create(db, {
       ...booking,
       startsAt,
-      price: (field.price_per_hour * minutes) / 60,
+      price,
     });
+    if (created.status === "held") await payments.create(db, created.id, price);
+    return created;
   } catch (err) {
     if (err.code === EXCLUSION_VIOLATION) {
       throw new AppError(409, "Someone already booked part of that time");
@@ -41,16 +51,22 @@ const createReservation = async (db, booking) => {
   }
 };
 
+// A customer's booking starts as a hold. It becomes real when it's paid.
 exports.book = async (user, booking, idempotencyKey) => {
   const { response, reservation } = await withTransaction((db) =>
     once(db, user.userId, idempotencyKey, booking, async () => {
-      const created = await createReservation(db, {
+      // Lock the person, so two requests at once can't both count 2 holds
+      if (!(await users.lock(db, user.userId))) {
+        throw new AppError(401, "Please log in");
+      }
+      if ((await reservations.countHolds(db, user.userId)) >= MAX_HOLDS) {
+        throw new AppError(409, `You already have ${MAX_HOLDS} unpaid holds`);
+      }
+      return createReservation(db, {
         ...booking,
         userId: user.userId,
+        holdSeconds: config.holdSeconds,
       });
-      // Same transaction: the booking and its email are saved together
-      await outbox.add(db, "booking-confirmed", { reservationId: created.id });
-      return created;
     }),
   );
   if (reservation) await invalidate(`field:${booking.fieldId}`);
@@ -68,10 +84,29 @@ exports.bookForGuest = async (admin, booking, idempotencyKey) => {
 };
 
 exports.cancel = async (user, id) => {
-  const cancelled = await reservations.cancel(id, user.userId);
+  const cancelled = await withTransaction(async (db) => {
+    const reservation = await reservations.cancel(db, id, user.userId);
+    if (!reservation) return undefined;
+    const payment = await payments.move(db, id, "paid", "refund_due");
+    if (payment) {
+      await outbox.add(db, "refund", {
+        paymentId: payment.id,
+        reservationId: id,
+      });
+    }
+    return reservation;
+  });
   if (cancelled) return invalidate(`field:${cancelled.field_id}`);
+
   if (await reservations.isOwned(id, user.userId)) {
-    throw new AppError(400, "Too late to cancel: less than 30 minutes left");
+    throw new AppError(400, "This reservation can no longer be cancelled");
   }
   throw new AppError(404, "Reservation not found");
+};
+
+// Called by the worker every few seconds.
+exports.expireHolds = async () => {
+  for (const fieldId of await reservations.expireHolds(pool)) {
+    await invalidate(`field:${fieldId}`);
+  }
 };

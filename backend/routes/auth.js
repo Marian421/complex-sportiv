@@ -33,7 +33,7 @@ router.post(
   "/reset",
   rateLimit("reset-ip", 20, 60 * MINUTE),
   validate(resetSchema),
-  rateLimit("reset", 3, 60 * MINUTE, byEmail),
+  rateLimit("reset", 3, 60 * MINUTE, byEmailAndIp),
   authController.reset,
 );
 router.post(

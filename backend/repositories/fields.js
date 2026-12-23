@@ -1,4 +1,5 @@
 const pool = require("../db");
+const { active } = require("./reservations");
 
 const columns = `id, name, description, location, price_per_hour, image_path, timezone`;
 
@@ -20,6 +21,10 @@ exports.lock = async (db, id) => {
   );
   return rows[0];
 };
+
+// The same lock when the field may already be removed.
+exports.lockCalendar = (db, id) =>
+  db.query("SELECT 1 FROM fields WHERE id = $1 FOR NO KEY UPDATE", [id]);
 
 exports.create = async (db, field) => {
   const { rows } = await db.query(
@@ -62,18 +67,19 @@ exports.setHours = async (db, id, hours) => {
   }
 };
 
-// Is the field open for this whole period? Compared in the field's local time,
-// because "opens at 10:00" is a local rule.
+// Is the field open for this whole period? "Opens at 10:00" is a local rule, so
+// find the local day, turn its hours into exact moments, and compare those.
 exports.isOpen = async (db, field, startsAt, minutes) => {
   const { rows } = await db.query(
     `SELECT EXISTS (
        SELECT 1
        FROM opening_hours h,
-            (SELECT $2::timestamptz AT TIME ZONE $4 AS starts) l
+            (SELECT ($2::timestamptz AT TIME ZONE $4)::date AS day) l
        WHERE h.field_id = $1
-         AND h.weekday = EXTRACT(ISODOW FROM l.starts)
-         AND l.starts >= l.starts::date + h.opens
-         AND l.starts + $3 * INTERVAL '1 minute' <= l.starts::date + h.closes
+         AND h.weekday = EXTRACT(ISODOW FROM l.day)
+         AND $2::timestamptz >= (l.day + h.opens) AT TIME ZONE $4
+         AND $2::timestamptz + $3 * INTERVAL '1 minute'
+             <= (l.day + h.closes) AT TIME ZONE $4
      ) AS open`,
     [field.id, startsAt, minutes, field.timezone],
   );
@@ -88,19 +94,18 @@ exports.availability = async (id, date, minutes, maxDaysAhead) => {
             AND s.starts_at <= now() + $4 * INTERVAL '1 day'
             AND NOT EXISTS (
               SELECT 1 FROM reservations r
-              WHERE r.field_id = $1
+              WHERE r.field_id = $1 AND ${active("r")}
                 AND r.during && tstzrange(s.starts_at, s.starts_at + s.length)
             ) AS available
      FROM (
-       SELECT local AT TIME ZONE f.timezone AS starts_at,
-              $3 * INTERVAL '1 minute' AS length
+       SELECT starts_at, $3 * INTERVAL '1 minute' AS length
        FROM fields f
        JOIN opening_hours h ON h.field_id = f.id
         AND h.weekday = EXTRACT(ISODOW FROM $2::date)
        CROSS JOIN generate_series(
-         $2::date + h.opens,
-         $2::date + h.closes - $3 * INTERVAL '1 minute',
-         INTERVAL '30 minutes') AS local
+         ($2::date + h.opens) AT TIME ZONE f.timezone,
+         ($2::date + h.closes) AT TIME ZONE f.timezone - $3 * INTERVAL '1 minute',
+         INTERVAL '30 minutes') AS starts_at
        WHERE f.id = $1 AND f.deleted_at IS NULL
      ) s
      ORDER BY s.starts_at`,

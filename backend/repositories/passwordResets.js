@@ -2,17 +2,23 @@ const pool = require("../db");
 
 const usable = "code = $1 AND used = false AND expires_at > NOW()";
 
-// A new link replaces any older one.
-exports.create = async (userId, codeHash) => {
-  await pool.query("UPDATE reset_password SET used = true WHERE user_id = $1", [
-    userId,
-  ]);
-  await pool.query(
+// At most one link a minute per person. Earlier links keep working, so a
+// stranger who keeps asking for links can't stop the owner from using one.
+exports.askedRecently = async (userId) => {
+  const { rowCount } = await pool.query(
+    `SELECT 1 FROM reset_password
+     WHERE user_id = $1 AND created_at > now() - INTERVAL '1 minute'`,
+    [userId],
+  );
+  return rowCount > 0;
+};
+
+exports.create = (userId, codeHash) =>
+  pool.query(
     `INSERT INTO reset_password (user_id, code, expires_at)
      VALUES ($1, $2, NOW() + INTERVAL '10 minutes')`,
     [userId, codeHash],
   );
-};
 
 exports.isUsable = async (codeHash) => {
   const { rowCount } = await pool.query(
@@ -30,3 +36,6 @@ exports.consume = async (codeHash) => {
   );
   return rows[0]?.user_id;
 };
+
+exports.removeAllOf = (userId) =>
+  pool.query("DELETE FROM reset_password WHERE user_id = $1", [userId]);

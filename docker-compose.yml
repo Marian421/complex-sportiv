@@ -15,6 +15,10 @@ x-api: &api
     EMAIL_PROVIDER: smtp
     SMTP_URL: smtp://mailpit:1025
     IMAGE_STORAGE: local
+    HOLD_SECONDS: ${HOLD_SECONDS:-600}
+    PAYMENT_PROVIDER_URL: http://payment-provider:4000
+    PAYMENT_API_KEY: local-payment-key
+    PAYMENT_WEBHOOK_SECRET: local-webhook-secret
 
 services:
   postgres:
@@ -62,6 +66,15 @@ services:
     build: ./frontend
     ports: ["127.0.0.1:3000:8080"]
     depends_on: [api]
+
+  # Pretend payment company. Its page opens on http://localhost:4000
+  payment-provider:
+    build: ./payment-provider
+    environment:
+      API_KEY: local-payment-key
+      WEBHOOK_SECRET: local-webhook-secret
+      WEBHOOK_URL: http://api:5000/webhooks/payments
+    ports: ["127.0.0.1:4000:4000"]
 
   # Fake inbox: every email the app sends shows up on http://localhost:8025
   mailpit:

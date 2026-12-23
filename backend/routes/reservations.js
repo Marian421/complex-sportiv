@@ -16,6 +16,11 @@ router.post(
   validate(booking),
   reservationsController.create,
 );
+router.post(
+  "/:id/pay",
+  validate(idParam, "params"),
+  reservationsController.pay,
+);
 router.delete(
   "/:id",
   validate(idParam, "params"),

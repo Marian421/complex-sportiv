@@ -7,8 +7,11 @@ const keys = require("../repositories/idempotencyKeys");
 // have one without the other.
 exports.once = async (db, userId, key, request, create) => {
   const respond = (reservation) => ({
-    message: "Reservation made",
-    id: reservation.id,
+    message:
+      reservation.status === "held"
+        ? "Time held for you, pay to confirm it"
+        : "Reservation made",
+    ...reservation,
   });
   if (!key) {
     const reservation = await create();

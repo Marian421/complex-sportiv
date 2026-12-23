@@ -1,1 +1,1 @@
-module.exports = { MAX_DAYS_AHEAD: 60 };
+module.exports = { MAX_DAYS_AHEAD: 60, MAX_HOLDS: 3 };

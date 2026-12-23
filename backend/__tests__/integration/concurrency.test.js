@@ -1,9 +1,7 @@
 const {
   app,
   closeAll,
-  runJobs,
   pool,
-  outbox,
   request,
   resetData,
   loginAs,
@@ -62,8 +60,8 @@ test("the database itself refuses an overlap, even if the code forgets", async (
   const field = await createField();
   const insert = (from, to) =>
     pool.query(
-      `INSERT INTO reservations (field_id, price, during)
-       VALUES ($1, 1, tstzrange($2, $3))`,
+      `INSERT INTO reservations (field_id, price, status, during)
+       VALUES ($1, 1, 'confirmed', tstzrange($2, $3))`,
       [field.id, from, to],
     );
   await insert("2030-01-01T10:00Z", "2030-01-01T12:00Z");
@@ -76,6 +74,7 @@ test("removing a field and booking it at once never leaves a booking on a remove
   const ana = await loginAs("ana");
   const admin = await loginAs("admin", "admin");
   for (let round = 0; round < 10; round++) {
+    await pool.query("UPDATE reservations SET status = 'confirmed'"); // holds are limited
     const field = await createField(`Teren ${round}`);
     const body = await booking(field);
     const [booked, removed] = await Promise.all([
@@ -98,8 +97,6 @@ test("the same request sent 5 times at once books once, answers 5 times", async 
   expect(statuses(all)).toEqual([201, 201, 201, 201, 201]);
   expect(new Set(all.map((r) => r.body.id)).size).toBe(1);
   expect(await countRows()).toBe(1);
-  await runJobs();
-  expect(outbox).toHaveLength(1);
 });
 
 test("a key can't be reused for a different booking", async () => {

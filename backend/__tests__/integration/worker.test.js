@@ -1,5 +1,6 @@
 const {
   closeAll,
+  pay,
   pool,
   outbox,
   redis,
@@ -30,15 +31,8 @@ const bookOnce = async () => {
     .post("/reservations")
     .send(await booking(await createField()));
   expect(res.status).toBe(201);
+  await pay(res.body.id);
 };
-
-test("a refused booking leaves no email behind", async () => {
-  const ana = await loginAs("ana");
-  const body = await booking(await createField());
-  await ana.post("/reservations").send(body);
-  await ana.post("/reservations").send(body);
-  expect((await pool.query("SELECT 1 FROM outbox")).rowCount).toBe(1);
-});
 
 test("the worker sends the email through the queue", async () => {
   await bookOnce();

@@ -67,6 +67,39 @@ describe("availability cache", () => {
 });
 
 describe("logins", () => {
+  test("a login that started before a password reset doesn't survive it", async () => {
+    const bcrypt = require("bcrypt");
+    const ana = await createUser("ana");
+    const real = bcrypt.compare;
+    bcrypt.compare = async (...args) => {
+      const matches = await real(...args); // old password: correct
+      await pool.query("UPDATE users SET password = 'changed' WHERE id = $1", [
+        ana.id,
+      ]);
+      return matches;
+    };
+    const res = await request(app)
+      .post("/auth/login")
+      .send({ email: ana.email, password: "password1" });
+    bcrypt.compare = real;
+    expect(res.status).toBe(401);
+  });
+
+  test("a slow request can't bring a logged-out session back", async () => {
+    const sessions = require("../../repositories/sessions");
+    const ana = await loginAs("ana");
+    const real = sessions.findUser;
+    sessions.findUser = async (hash) => {
+      const user = await real(hash);
+      sessions.findUser = real;
+      await ana.post("/auth/logout"); // while the first request is still busy
+      return user;
+    };
+    await redis.flushdb();
+    await me(ana.cookie);
+    expect((await me(ana.cookie)).status).toBe(401);
+  });
+
   const me = (cookie) => request(app).get("/auth/me").set("Cookie", cookie);
 
   test("after logout the cookie is worthless, even if someone copied it", async () => {

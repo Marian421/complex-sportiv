@@ -1,11 +1,24 @@
 const pool = require("../db");
 
-exports.create = (tokenHash, userId) =>
-  pool.query(
+// Checking a password takes a while. If it was changed in the meantime, the
+// login must fail: hence the comparison with the hash that was checked.
+exports.create = async (tokenHash, { id, password }) => {
+  const { rowCount } = await pool.query(
     `INSERT INTO sessions (token_hash, user_id, expires_at)
-     VALUES ($1, $2, now() + INTERVAL '7 days')`,
-    [tokenHash, userId],
+     SELECT $1, id, now() + INTERVAL '7 days' FROM users
+     WHERE id = $2 AND password = $3 FOR SHARE`,
+    [tokenHash, id, password],
   );
+  return rowCount === 1;
+};
+
+exports.hashesOf = async (userId) => {
+  const { rows } = await pool.query(
+    "SELECT token_hash FROM sessions WHERE user_id = $1",
+    [userId],
+  );
+  return rows.map((row) => row.token_hash);
+};
 
 exports.findUser = async (tokenHash) => {
   const { rows } = await pool.query(

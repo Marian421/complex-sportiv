@@ -1,4 +1,5 @@
 const reservations = require("../repositories/reservations");
+const paymentService = require("../services/paymentService");
 const reservationService = require("../services/reservationService");
 
 exports.create = async (req, res) => {
@@ -12,6 +13,10 @@ exports.create = async (req, res) => {
 
 exports.listMine = async (req, res) => {
   res.json(await reservations.findByUser(req.user.userId));
+};
+
+exports.pay = async (req, res) => {
+  res.json(await paymentService.startPayment(req.user, req.valid.id));
 };
 
 exports.cancel = async (req, res) => {

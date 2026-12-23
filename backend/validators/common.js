@@ -4,7 +4,7 @@ const id = Joi.number().integer().positive().max(2147483647).required();
 
 // A calendar day as text. "2027-02-31" looks right but isn't a day.
 const day = Joi.string()
-  .pattern(/^\d{4}-\d{2}-\d{2}$/)
+  .pattern(/^20\d{2}-\d{2}-\d{2}$/)
   .custom((value, helpers) => {
     const date = new Date(`${value}T00:00:00Z`);
     const real = !isNaN(date) && date.toISOString().startsWith(value);
